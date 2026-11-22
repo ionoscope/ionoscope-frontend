@@ -20,6 +20,9 @@
     @if (card().error; as error) {
       <app-error-state [error]="error" [busy]="busy()" (retry)="refresh.emit()" />
     }
+    @if (!historical()) {
+      <app-weekly-only [station]="card().station" />
+    }
   } @else if (forecast(); as f) {
     <div class="forecast-card-heading">
       <div>
@@ -101,8 +104,8 @@
           <span class="small muted">{{ f.model }} · {{ f.model_version }}</span>
         </div>
       </div>
-      <app-chart-card [forecast]="f" />
     }
+    <app-chart-card [forecast]="f" [historical]="historical()" />
     <details class="data-details">
       <summary>
         Таблица наблюдений и прогноза <span class="muted">{{ f.table.rows.length }} строк</span>

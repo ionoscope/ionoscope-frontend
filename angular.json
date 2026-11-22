@@ -31,6 +31,16 @@
             ]
           },
           "configurations": {
+            "local": {
+              "optimization": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.local.ts"
+                }
+              ]
+            },
             "production": {
               "outputHashing": "all",
               "fileReplacements": [
@@ -60,6 +70,9 @@
             "proxyConfig": "proxy.conf.json"
           },
           "configurations": {
+            "local": {
+              "buildTarget": "ionoscope:build:local"
+            },
             "development": {
               "buildTarget": "ionoscope:build:development"
             },

@@ -25,7 +25,11 @@ import { IconComponent } from '../../shared/ui/icon.component';
           {{ selection().stations.length === 1 ? 'станция' : 'станции' }}
         </button>
         <span class="composer-role">{{ roleLabel(selection().role) }}</span>
-        <span class="composer-horizon">15 мин</span>
+        <span
+          class="composer-horizon"
+          title="Текущая модель — 15 минут; экспериментальная — 7 суток"
+          >15 мин + 7 суток</span
+        >
         <button
           class="request-button"
           [disabled]="busy()"

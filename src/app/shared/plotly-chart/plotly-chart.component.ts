@@ -12,8 +12,13 @@ import {
   viewChild,
 } from '@angular/core';
 import type { Data, Layout, Config } from 'plotly.js';
-import { ForecastResponse, ForecastArchive, ArchivedForecast } from '../../core/api/api.models';
-import { comparisonTraces, observationEnd } from './comparison-series';
+import {
+  ForecastResponse,
+  ForecastArchive,
+  ArchivedForecast,
+  WeeklyForecast,
+} from '../../core/api/api.models';
+import { comparisonTraces, observationEnd, plottedForecasts } from './comparison-series';
 import { FONT_SANS } from '../../core/config/typography';
 import { ThemeStore } from '../../state/theme.store';
 
@@ -39,6 +44,7 @@ export class PlotlyChartComponent {
   readonly forecast = input<ForecastResponse | null>(null);
   readonly comparison = input<ForecastArchive | null>(null);
   readonly previousForecasts = input<ArchivedForecast[]>([]);
+  readonly weekly = input<WeeklyForecast | null>(null);
   readonly fullscreen = input(false);
   readonly error = signal(false);
   private readonly chart = viewChild<ElementRef<HTMLDivElement>>('chart');
@@ -68,6 +74,7 @@ export class PlotlyChartComponent {
     this.forecast();
     this.comparison();
     this.previousForecasts();
+    this.weekly();
     this.theme.theme();
     this.appearance.size();
     this.fullscreen();
@@ -87,8 +94,9 @@ export class PlotlyChartComponent {
       if (this.stopped) return;
       const f = this.forecast();
       const comparison = this.comparison();
-      if (!f && !comparison) return;
-      const station = f?.station ?? comparison?.station ?? '';
+      const weekly = this.weekly();
+      if (!f && !comparison && !weekly) return;
+      const station = f?.station ?? comparison?.station ?? weekly?.station ?? '';
       const parameter = f?.parameter ?? 'foF2';
       const unit = f?.unit ?? comparison?.unit ?? 'MHz';
       const identity = f?.forecast_id ?? `${station}_${comparison?.start}_${comparison?.end}`;
@@ -142,22 +150,87 @@ export class PlotlyChartComponent {
             showlegend: false,
             hoverinfo: 'skip',
           });
+        const production = plottedForecasts(
+          this.previousForecasts().filter(
+            (p) => p.source === 'api' && p.model === f.model && p.model_version === f.model_version,
+          ),
+        );
+        const productionPoints = [
+          ...production.flatMap((p) =>
+            p.forecast_timestamp ? [{ t: p.forecast_timestamp, value: p.prediction }] : [],
+          ),
+          ...forecast.map((p) => ({ t: p.t_end, value: p.value })),
+        ].sort((a, b) => Date.parse(a.t) - Date.parse(b.t));
+        const px: (string | null)[] = [];
+        const py: (number | null)[] = [];
+        for (const p of productionPoints) {
+          const previous = px[px.length - 1];
+          if (previous && Date.parse(p.t) - Date.parse(previous) > 15 * 60000) {
+            px.push(null);
+            py.push(null);
+          }
+          px.push(p.t);
+          py.push(p.value);
+        }
         data.push({
           type: 'scatter',
-          mode: 'markers',
-          name: 'Новый прогноз',
-          x: forecast.map((p) => p.t_end),
-          y: forecast.map((p) => p.value),
-          marker: { color: token('--chart-forecast'), size: 11, symbol: 'diamond' },
+          mode: 'lines+markers',
+          name: 'Текущая модель · 15 минут',
+          x: px,
+          y: py,
+          connectgaps: false,
+          line: { color: token('--chart-forecast'), dash: 'dot', width: 2 },
+          marker: { color: token('--chart-forecast'), size: 5, symbol: 'diamond' },
           hovertemplate: hover,
         });
+        const weekly = this.weekly();
+        if (weekly && !weekly.worker_stale && !weekly.forecast_stale) {
+          data.push({
+            type: 'scatter',
+            mode: 'lines',
+            name: 'Эксперимент · 7 суток',
+            x: weekly.points.map((p) => p.target_end),
+            y: weekly.points.map((p) => p.prediction),
+            line: { color: token('--chart-experiment'), width: 2, dash: 'dash' },
+            connectgaps: false,
+            hovertemplate: hover,
+          });
+        }
+      } else if (weekly) {
+        const values = new Map(weekly.observed.map((p) => [Date.parse(p.t), p.value]));
+        const end = Math.floor(Date.parse(weekly.updated_at) / (15 * 60000)) * 15 * 60000;
+        const times = Array.from({ length: 96 }, (_, i) => end - (95 - i) * 15 * 60000);
+        data = [
+          {
+            type: 'scatter',
+            mode: 'lines+markers',
+            name: 'Наблюдения',
+            x: times.map((t) => new Date(t).toISOString()),
+            y: times.map((t) => values.get(t) ?? null),
+            connectgaps: false,
+            line: { color: token('--chart-observed'), width: 2 },
+          },
+        ];
         data.push(
           ...comparisonTraces(
             this.previousForecasts(),
-            { observed: token('--chart-observed'), forecast: token('--chart-forecast') },
+            {
+              observed: token('--chart-observed'),
+              forecast: token('--chart-forecast'),
+            },
             false,
           ),
         );
+        if (!weekly.worker_stale && !weekly.forecast_stale)
+          data.push({
+            type: 'scatter',
+            mode: 'lines',
+            name: 'Эксперимент · 7 суток',
+            x: weekly.points.map((p) => p.target_end),
+            y: weekly.points.map((p) => p.prediction),
+            connectgaps: false,
+            line: { color: token('--chart-experiment'), width: 2, dash: 'dash' },
+          });
       } else return;
       const layout: Partial<Layout> = {
         autosize: true,
@@ -172,7 +245,7 @@ export class PlotlyChartComponent {
         xaxis: {
           type: 'date',
           title: { text: 'Время, UTC', font: { size: this.appearance.size() - 4 } },
-          tickformat: comparison ? '%d.%m %H:%M' : '%H:%M',
+          tickformat: comparison || this.weekly() ? '%d.%m %H:%M' : '%H:%M',
           gridcolor: token('--chart-grid'),
           zeroline: false,
           automargin: true,

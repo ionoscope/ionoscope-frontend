@@ -20,6 +20,7 @@ import {
 } from '../../core/sse/explain-stream.service';
 import { ForecastCard } from '../../state/history.store';
 import { ChartCardComponent } from '../../shared/plotly-chart/chart-card.component';
+import { WeeklyOnlyComponent } from '../../shared/plotly-chart/weekly-only.component';
 import { DataTableComponent } from '../../shared/data-table/data-table.component';
 import { IconComponent } from '../../shared/ui/icon.component';
 @Component({
@@ -29,6 +30,7 @@ import { IconComponent } from '../../shared/ui/icon.component';
     DatePipe,
     DecimalPipe,
     ChartCardComponent,
+    WeeklyOnlyComponent,
     DataTableComponent,
     IconComponent,
   ],

@@ -27,6 +27,7 @@
   --danger: #a53429;
   --chart-observed: #007aff;
   --chart-forecast: #c46100;
+  --chart-experiment: #7c3aed;
   --chart-grid: #e8edf4;
   --chart-band: #ff950026;
   --overlay: #11182766;
@@ -61,6 +62,7 @@
   --danger: #ffb7ad;
   --chart-observed: #62aeff;
   --chart-forecast: #ffad3d;
+  --chart-experiment: #b9a0ff;
   --chart-grid: #3a4049;
   --chart-band: #ffad3d30;
   --overlay: #060a10aa;

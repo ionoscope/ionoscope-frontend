@@ -1,5 +1,30 @@
 export type Role = 'drone_pilot' | 'geodesist' | 'aviation_emergency';
 export type FreshnessStatus = 'fresh' | 'stale' | 'expired';
+export interface WeeklyForecast {
+  observed: { t: string; value: number }[];
+  station: string;
+  model: string;
+  model_version: string;
+  generated_at: string;
+  updated_at: string;
+  trained_at: string;
+  next_training_at: string;
+  input_end: string;
+  observation_timestamp: string;
+  input_coverage_percent: number;
+  worker_stale: boolean;
+  forecast_stale: boolean;
+  points: { target_start: string; target_end: string; prediction: number; actual: number | null }[];
+  metrics: {
+    horizon: string;
+    count: number;
+    due_count: number;
+    missing_count: number;
+    coverage_percent: number | null;
+    mae: number | null;
+    rmse: number | null;
+  }[];
+}
 export interface Selection {
   role: Role;
   stations: string[];

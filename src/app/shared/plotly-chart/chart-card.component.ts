@@ -9,9 +9,15 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
-import { ForecastResponse, ForecastArchive, ArchivedForecast } from '../../core/api/api.models';
+import {
+  ForecastResponse,
+  ForecastArchive,
+  ArchivedForecast,
+  WeeklyForecast,
+} from '../../core/api/api.models';
+import { WeeklyService } from '../../core/api/weekly.service';
 import { ArchiveService } from '../../core/api/archive.service';
 import { comparisonMetrics, observationEnd } from './comparison-series';
 import { environment } from '../../../environments/environment';
@@ -33,6 +39,7 @@ import { IconComponent } from '../ui/icon.component';
       [forecast]="data.forecast"
       [comparison]="data.comparison"
       [previousForecasts]="data.previous"
+      [weekly]="data.weekly ?? null"
       [fullscreen]="true"
     />
   </section>`,
@@ -42,15 +49,16 @@ export class ChartDialogComponent {
     forecast: ForecastResponse | null;
     comparison: ForecastArchive | null;
     previous: ArchivedForecast[];
+    weekly?: WeeklyForecast | null;
   }>(DIALOG_DATA);
   readonly ref = inject(DialogRef);
 }
 @Component({
   selector: 'app-chart-card',
-  imports: [PlotlyChartComponent, IconComponent, DecimalPipe, ActionMenuComponent],
+  imports: [PlotlyChartComponent, IconComponent, DecimalPipe, DatePipe, ActionMenuComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="section-heading">
-      <h3>Наблюдения и прогноз <span class="muted">24 часа · UTC</span></h3>
+      <h3>Наблюдения и две модели <span class="muted">UTC</span></h3>
       <div class="chart-actions">
         <button
           class="icon-button"
@@ -80,7 +88,10 @@ export class ChartDialogComponent {
       [context]="true"
       [showTrigger]="false"
       (selected)="$event === 'png' ? download() : expand()"
-      ><app-plotly-chart [forecast]="forecast()" [previousForecasts]="previous()"
+      ><app-plotly-chart
+        [forecast]="forecast()"
+        [previousForecasts]="previous()"
+        [weekly]="weekly()"
     /></app-action-menu>
     <div class="chart-metrics" aria-label="Ошибки прошлых прогнозов в показанном периоде">
       <span
@@ -100,9 +111,41 @@ export class ChartDialogComponent {
     @if (note()) {
       <p class="chart-history-note">{{ note() }}</p>
     }
+    @if (weekly(); as experiment) {
+      <p class="chart-history-note">
+        Экспериментальная модель: прогноз на 7 суток с шагом 15 минут. Обучена
+        {{ experiment.trained_at | date: 'dd.MM HH:mm' : 'UTC' }} UTC · следующее обучение
+        {{ experiment.next_training_at | date: 'dd.MM HH:mm' : 'UTC' }} UTC. Прогноз рассчитан
+        {{ experiment.generated_at | date: 'dd.MM HH:mm' : 'UTC' }} UTC из последних доступных
+        суток: покрытие {{ experiment.input_coverage_percent | number: '1.0-1' }}%.
+      </p>
+      @if (experiment.worker_stale || experiment.forecast_stale) {
+        <p class="notice warning">
+          Эксперимент не обновляется вовремя. Линия недельного прогноза скрыта.
+        </p>
+      }
+      <div class="chart-metrics" aria-label="Качество недельной модели по горизонту">
+        @for (metric of experiment.metrics; track metric.horizon) {
+          <span
+            >{{ metric.horizon }}: {{ metric.count }}/{{ metric.due_count }} завершившихся
+            интервалов с фактом · MAE
+            {{ metric.mae === null ? '—' : (metric.mae | number: '1.3-3') }} МГц · RMSE
+            {{ metric.rmse === null ? '—' : (metric.rmse | number: '1.3-3') }} МГц</span
+          >
+        }
+      </div>
+      <p class="chart-history-note">
+        Считаются только прогнозы, сохранённые до начала интервала наблюдения. Ошибки недельной и
+        текущей 15-минутной модели относятся к разным горизонтам. Автоматической замены модели нет.
+        Для оценки всей недели нужно минимум 7 дней работы.
+      </p>
+    } @else {
+      <p class="chart-history-note">{{ weeklyNote() }}</p>
+    }
     <p class="chart-history-note">
-      Синий — наблюдения, оранжевый пунктир — ранее рассчитанные прогнозы, ромб — новый прогноз.
-      Точки совмещены по концу интервала.
+      Синий — наблюдения станции, оранжевый — текущая модель, фиолетовый — новая недельная модель. У
+      текущей модели нет недельного прогноза: её линия содержит сохранённые расчёты на 15 минут.
+      Точки совмещены по концу интервала. Недельный прогноз обновляется раз в сутки.
     </p>`,
 })
 export class ChartCardComponent {
@@ -111,9 +154,48 @@ export class ChartCardComponent {
     { id: 'expand', label: 'Развернуть график', icon: 'expand' },
   ];
   readonly forecast = input.required<ForecastResponse>();
+  readonly historical = input(false);
   private readonly dialog = inject(Dialog);
   private readonly chart = viewChild(PlotlyChartComponent);
   private readonly archive = inject(ArchiveService);
+  private readonly weeklyService = inject(WeeklyService);
+  readonly weekly = signal<WeeklyForecast | null>(null);
+  readonly weeklyNote = signal('Экспериментальная модель загружается…');
+  private readonly loadingWeekly = effect((onCleanup) => {
+    const station = this.forecast().station;
+    const historical = this.historical();
+    let cancelled = false;
+    this.weekly.set(null);
+    const load = async () => {
+      if (historical) {
+        this.weeklyNote.set(
+          'Исторический запрос: новый недельный прогноз сюда не подставляется. Накопленные ошибки эксперимента доступны в новом запросе.',
+        );
+        return;
+      }
+      if (environment.useMocks) {
+        this.weeklyNote.set('Недельная модель доступна в режиме реальных данных.');
+        return;
+      }
+      try {
+        const result = await this.weeklyService.load(station);
+        if (!cancelled) this.weekly.set(result);
+      } catch {
+        if (!cancelled) {
+          this.weekly.set(null);
+          this.weeklyNote.set(
+            'Недельная модель пока недоступна: требуется подготовка истории или запуск эксперимента.',
+          );
+        }
+      }
+    };
+    void load();
+    const timer = setInterval(() => void load(), 60000);
+    onCleanup(() => {
+      cancelled = true;
+      clearInterval(timer);
+    });
+  });
   readonly previous = signal<ArchivedForecast[]>([]);
   readonly note = signal('');
   readonly metrics = computed(() => comparisonMetrics(this.previous()));
@@ -146,6 +228,7 @@ export class ChartCardComponent {
         const points = archive.items.filter(
           (item) =>
             item.forecast_id !== forecast.forecast_id &&
+            item.source === 'api' &&
             item.parameter === forecast.parameter &&
             item.unit === forecast.unit &&
             item.forecast_timestamp !== null &&
@@ -172,7 +255,12 @@ export class ChartCardComponent {
   }
   expand(): void {
     this.dialog.open(ChartDialogComponent, {
-      data: { forecast: this.forecast(), comparison: null, previous: this.previous() },
+      data: {
+        forecast: this.forecast(),
+        comparison: null,
+        previous: this.previous(),
+        weekly: this.weekly(),
+      },
       width: '96vw',
       maxWidth: '1600px',
       height: '94dvh',
