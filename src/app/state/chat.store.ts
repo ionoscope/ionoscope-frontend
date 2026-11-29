@@ -37,12 +37,6 @@ export class ChatStore {
     this.busy.set(true);
     this.completed.set(0);
     this.total.set(1);
-    this.history.update(entry.id, station, {
-      status: 'loading',
-      forecast: null,
-      error: null,
-      explanation: '',
-    });
     try {
       await this.load(entry, station);
     } finally {
@@ -63,7 +57,14 @@ export class ChatStore {
         explanation: forecast.explanation ?? '',
       });
     } catch (error: unknown) {
-      this.history.update(entry.id, station, { status: 'error', error: appError(error) });
+      const previous = this.history
+        .entries()
+        .find((item) => item.id === entry.id)
+        ?.cards.find((card) => card.station === station)?.forecast;
+      this.history.update(entry.id, station, {
+        status: previous ? 'success' : 'error',
+        error: appError(error),
+      });
     } finally {
       this.completed.update((value) => value + 1);
     }

@@ -66,7 +66,6 @@ export class OnboardingComponent {
         role: 'geodesist',
         stations: this.catalog
           .stations()
-          .filter((station) => station.active)
           .slice(0, 1)
           .map((station) => station.code),
         parameter: 'foF2',

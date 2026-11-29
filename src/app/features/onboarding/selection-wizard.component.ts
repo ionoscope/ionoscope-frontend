@@ -10,15 +10,18 @@ import {
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Role, Selection, StationInfo } from '../../core/api/api.models';
 import { ROLES } from '../../core/config/roles';
 import { CatalogStore } from '../../state/catalog.store';
 import { IconComponent } from '../../shared/ui/icon.component';
+import { RoleProfileComponent } from './role-profile.component';
+import { TaskContextStore, TaskProfile } from '../../state/task-context.store';
 
 @Component({
   selector: 'app-selection-wizard',
-  imports: [IconComponent, CdkScrollable, DatePipe],
+  imports: [IconComponent, CdkScrollable, DatePipe, RoleProfileComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './selection-wizard.component.html',
 })
@@ -36,6 +39,9 @@ export class SelectionWizardComponent {
   readonly stations = signal<string[]>([]);
   readonly parameter = signal('foF2');
   readonly search = signal('');
+  readonly tasks = inject(TaskContextStore);
+  readonly drafts: Partial<Record<Role, TaskProfile>> = {};
+  private readonly editor = viewChild(RoleProfileComponent);
   private readonly initialization = effect(() => {
     const initial = this.initial();
     this.step.set(this.startStep());
@@ -58,9 +64,7 @@ export class SelectionWizardComponent {
     () =>
       this.stations().length >= 1 &&
       this.stations().length <= 5 &&
-      this.stations().every((code) =>
-        this.catalog.stations().some((s) => s.code === code && s.active),
-      ),
+      this.stations().every((code) => this.catalog.stations().some((s) => s.code === code)),
   );
   readonly validParameter = computed(() =>
     this.catalog.parameters().some((p) => p.id === this.parameter() && p.available),
@@ -75,7 +79,6 @@ export class SelectionWizardComponent {
           : this.role() !== null && this.validStations() && this.validParameter(),
   );
   toggle(station: StationInfo): void {
-    if (!station.active && !this.stations().includes(station.code)) return;
     this.stations.update((list) =>
       list.includes(station.code)
         ? list.filter((code) => code !== station.code)
@@ -86,12 +89,17 @@ export class SelectionWizardComponent {
   }
   next(): void {
     if (!this.canContinue()) return;
+    const role = this.role();
+    if (this.step() === 0 && role) {
+      const profile = this.editor()?.readProfile();
+      if (!profile) return;
+      this.drafts[role] = profile;
+    }
     if (this.singleField()) {
       const initial = this.initial();
       if (!initial) return;
       if (this.step() === 0) {
-        const role = this.role();
-        if (role) this.complete.emit({ ...initial, role });
+        if (role) this.finish({ ...initial, role });
       } else if (this.step() === 1)
         this.complete.emit({ ...initial, stations: [...this.stations()] });
       else this.complete.emit({ ...initial, parameter: this.parameter() });
@@ -99,10 +107,22 @@ export class SelectionWizardComponent {
     }
     if (this.step() < 2) this.step.update((step) => step + 1);
     else {
-      const role = this.role();
-      if (role)
-        this.complete.emit({ role, stations: this.stations(), parameter: this.parameter() });
+      if (role) this.finish({ role, stations: this.stations(), parameter: this.parameter() });
     }
+  }
+  private finish(selection: Selection): void {
+    const profile = this.drafts[selection.role];
+    if (profile) this.tasks.save(selection.role, profile);
+    this.complete.emit(selection);
+  }
+  chooseRole(role: Role): void {
+    this.role.set(role);
+    requestAnimationFrame(() =>
+      document.getElementById('profile-heading')?.scrollIntoView({
+        block: 'start',
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      }),
+    );
   }
   roleKey(event: KeyboardEvent): void {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
@@ -112,7 +132,7 @@ export class SelectionWizardComponent {
     const delta = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 1;
     const role = this.roles[(current + delta + this.roles.length) % this.roles.length];
     if (role) {
-      this.role.set(role.id);
+      this.chooseRole(role.id);
       document.getElementById(`role-${role.id}`)?.focus();
     }
   }

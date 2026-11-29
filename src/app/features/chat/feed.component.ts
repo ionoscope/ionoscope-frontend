@@ -23,6 +23,7 @@ import { IconComponent } from '../../shared/ui/icon.component';
       <app-forecast-card
         [id]="'forecast-' + card.station"
         [card]="card"
+        [role]="entry().selection.role"
         [historical]="historical()"
         [busy]="busy()"
         (refresh)="refresh.emit(card.station)"

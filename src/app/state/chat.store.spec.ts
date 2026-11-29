@@ -8,6 +8,44 @@ import { HistoryStore } from './history.store';
 import { STORAGE } from './storage';
 
 describe('forecast concurrency', () => {
+  it('keeps the chart data when automatic refresh fails and replaces it on recovery', async () => {
+    let fail = false;
+    let calls = 0;
+    const injector = Injector.create({
+      providers: [
+        HistoryStore,
+        {
+          provide: ApiService,
+          useValue: {
+            forecast: async (request: ForecastRequest) => {
+              calls++;
+              if (fail) throw Error('temporarily unavailable');
+              return mockForecast(request, Date.now() + calls * 1000, '');
+            },
+          },
+        },
+        { provide: STORAGE, useValue: { getItem: () => null, setItem: () => undefined } },
+      ],
+    });
+    const chat = runInInjectionContext(injector, () => new ChatStore());
+    await chat.request({ stations: ['TR169'], role: 'geodesist', parameter: 'foF2' });
+    const entry = chat.history.active();
+    if (!entry) throw Error('Expected an active history entry');
+    const activeCard = () => {
+      const card = chat.history.active()?.cards[0];
+      if (!card) throw Error('Expected a station card');
+      return card;
+    };
+    const original = activeCard().forecast;
+    fail = true;
+    await chat.refresh(entry, 'TR169');
+    expect(activeCard().status).toBe('success');
+    expect(activeCard().forecast).toBe(original);
+    fail = false;
+    await chat.refresh(entry, 'TR169');
+    expect(activeCard().forecast).not.toBe(original);
+    expect(activeCard().error).toBeNull();
+  });
   it('processes five stations with at most three simultaneous requests', async () => {
     let active = 0;
     let maximum = 0;

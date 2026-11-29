@@ -1,4 +1,4 @@
-export type Role = 'drone_pilot' | 'geodesist' | 'aviation_emergency';
+export type Role = 'hf_operator' | 'drone_pilot' | 'geodesist' | 'aviation_emergency';
 export type FreshnessStatus = 'fresh' | 'stale' | 'expired';
 export interface WeeklyForecast {
   observed: { t: string; value: number }[];

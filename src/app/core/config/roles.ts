@@ -1,6 +1,12 @@
 import { Role } from '../api/api.models';
 export const ROLES: { id: Role; label: string; description: string; symbol: string }[] = [
   {
+    id: 'hf_operator',
+    label: 'Оператор КВ / экстренная связь',
+    description: 'Проверки каналов NVIS и дальней связи с учётом данных трассы.',
+    symbol: '',
+  },
+  {
     id: 'drone_pilot',
     label: 'Пилот БПЛА',
     description: 'Условия радиосвязи и навигации для планирования полётов.',

@@ -1,0 +1,141 @@
+<section class="profile" aria-labelledby="profile-heading">
+  <h2 id="profile-heading">Параметры задачи · {{ roleLabel(role()) }}</h2>
+  <p class="muted">Можно указать свои параметры или продолжить без них.</p>
+  @if (role() === 'hf_operator') {
+    <label
+      >Связь
+      <select [(ngModel)]="draft.communication_mode">
+        <option [ngValue]="null">Не указано</option>
+        <option value="nvis">NVIS</option>
+        <option value="long_distance">Дальняя трасса</option>
+      </select></label
+    >
+    <label
+      >Разрешённые каналы, МГц
+      <input [(ngModel)]="channels" placeholder="3.5; 7.1 — через точку с запятой"
+    /></label>
+    <label>Время сеанса (местное) <input type="datetime-local" [(ngModel)]="sessionLocal" /></label>
+    @if (draft.communication_mode === 'long_distance') {
+      <fieldset>
+        <legend>Параметры месячного расчёта P.533</legend>
+        @for (field of pathFields; track field.key) {
+          <label
+            >{{ field.label }}
+            <input
+              type="number"
+              [min]="field.min"
+              [max]="field.max"
+              [step]="field.step"
+              [(ngModel)]="draft[field.key]"
+          /></label>
+        }
+        <label
+          >Антенна передатчика
+          <select [(ngModel)]="draft.tx_antenna">
+            <option [ngValue]="null">Выберите модель</option>
+            <option value="isotropic">Изотропное приближение</option>
+          </select></label
+        >
+        <label
+          >Антенна приёмника
+          <select [(ngModel)]="draft.rx_antenna">
+            <option [ngValue]="null">Выберите модель</option>
+            <option value="isotropic">Изотропное приближение</option>
+          </select></label
+        >
+        <label
+          >Шумовая обстановка
+          <select [(ngModel)]="draft.noise_environment">
+            <option [ngValue]="null">Не указана</option>
+            <option value="CITY">Город</option>
+            <option value="RESIDENTIAL">Жилой район</option>
+            <option value="RURAL">Сельская местность</option>
+            <option value="QUIETRURAL">Тихая сельская местность</option>
+            <option value="QUIET">Низкий шум</option>
+            <option value="NOISY">Высокий шум</option>
+          </select></label
+        >
+        <label
+          >Вид связи
+          <select [(ngModel)]="draft.modulation">
+            <option [ngValue]="null">Не указан</option>
+            <option value="ANALOG">Аналоговая</option>
+            <option value="DIGITAL">Цифровая</option>
+          </select></label
+        >
+        @if (draft.modulation === 'DIGITAL') {
+          @for (field of digitalFields; track field.key) {
+            <label
+              >{{ field.label }}
+              <input
+                type="number"
+                [min]="field.min"
+                [max]="field.max"
+                [step]="field.step"
+                [(ngModel)]="draft[field.key]"
+            /></label>
+          }
+        }
+      </fieldset>
+    }
+  } @else if (role() === 'aviation_emergency') {
+    <label>Маршрут <input [(ngModel)]="draft.route" maxlength="200" /></label>
+  } @else {
+    <label
+      >Режим GNSS
+      <select [(ngModel)]="draft.gnss_mode">
+        <option [ngValue]="null">Не указано</option>
+        <option value="RTK">RTK</option>
+        <option value="PPP">PPP</option>
+        <option value="static">Статика</option>
+        <option value="standalone">Автономный</option>
+      </select></label
+    >
+    <label
+      >Решение
+      <select [(ngModel)]="draft.solution">
+        <option [ngValue]="null">Не указано</option>
+        <option value="FIX">FIX</option>
+        <option value="FLOAT">FLOAT</option>
+        <option value="NO_FIX">Нет фиксации</option>
+      </select></label
+    >
+    <label>Длина базы, км <input type="number" min="0" [(ngModel)]="draft.base_length_km" /></label>
+    <label
+      >Требуемая точность, м
+      <input type="number" min="0.001" step="0.001" [(ngModel)]="draft.required_accuracy_m"
+    /></label>
+    <label
+      >Число частот приёмника
+      <input type="number" min="1" max="5" [(ngModel)]="draft.receiver_frequencies"
+    /></label>
+    <label
+      >Число спутников <input type="number" min="0" max="200" [(ngModel)]="draft.satellites"
+    /></label>
+  }
+  <details>
+    <summary>Место работы и координаты</summary>
+    <label
+      >Место работы
+      <input [(ngModel)]="draft.location" maxlength="160" placeholder="Город или район"
+    /></label>
+    @for (field of coordinateFields; track field.key) {
+      <label
+        >{{ field.label }}
+        <input
+          type="number"
+          [min]="field.min"
+          [max]="field.max"
+          [step]="field.step"
+          [(ngModel)]="draft[field.key]"
+      /></label>
+    }
+    <p class="small muted">Если координаты не указаны, покажем мониторинг в точке станции.</p>
+  </details>
+  @if (profileError()) {
+    <p role="status">
+      Проверьте диапазоны чисел и укажите обе координаты каждой точки. Каналы задаются в МГц от 1,6
+      до 30 через точку с запятой.
+    </p>
+  }
+</section>

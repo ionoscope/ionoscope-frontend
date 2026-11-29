@@ -10,7 +10,8 @@ const messages: Record<string, string> = {
   insufficient_observations: 'Недостаточно свежих наблюдений на станции для прогноза.',
   forecast_expired: 'Прогноз устарел. Запросите новый.',
   explanation_unavailable: 'Не удалось получить объяснение.',
-  station_inactive: 'На станции нет свежих наблюдений. Выберите другую.',
+  station_inactive:
+    'Для нового прогноза нет свежих измерений. Доступные наблюдения и архив можно просмотреть.',
   rate_limited: 'Слишком много запросов. Подождите немного и повторите попытку.',
 };
 export function appError(value: unknown): AppError {

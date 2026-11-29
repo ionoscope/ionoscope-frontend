@@ -20,6 +20,7 @@ import {
 } from '../../core/api/api.models';
 import { comparisonTraces, observationEnd, plottedForecasts } from './comparison-series';
 import { FONT_SANS } from '../../core/config/typography';
+import { ObservationHistory } from '../../core/api/observations.service';
 import { ThemeStore } from '../../state/theme.store';
 
 type PlotlyModule = typeof import('plotly.js');
@@ -45,6 +46,7 @@ export class PlotlyChartComponent {
   readonly comparison = input<ForecastArchive | null>(null);
   readonly previousForecasts = input<ArchivedForecast[]>([]);
   readonly weekly = input<WeeklyForecast | null>(null);
+  readonly observations = input<ObservationHistory | null>(null);
   readonly fullscreen = input(false);
   readonly error = signal(false);
   private readonly chart = viewChild<ElementRef<HTMLDivElement>>('chart');
@@ -75,6 +77,7 @@ export class PlotlyChartComponent {
     this.comparison();
     this.previousForecasts();
     this.weekly();
+    this.observations();
     this.theme.theme();
     this.appearance.size();
     this.fullscreen();
@@ -95,15 +98,45 @@ export class PlotlyChartComponent {
       const f = this.forecast();
       const comparison = this.comparison();
       const weekly = this.weekly();
-      if (!f && !comparison && !weekly) return;
-      const station = f?.station ?? comparison?.station ?? weekly?.station ?? '';
+      const observations = this.observations();
+      if (!f && !comparison && !weekly && !observations) return;
+      const station =
+        f?.station ?? comparison?.station ?? weekly?.station ?? observations?.station ?? '';
       const parameter = f?.parameter ?? 'foF2';
       const unit = f?.unit ?? comparison?.unit ?? 'MHz';
-      const identity = f?.forecast_id ?? `${station}_${comparison?.start}_${comparison?.end}`;
+      const identity = comparison
+        ? `${station}_${comparison.start}_${comparison.end}`
+        : `${station}_${parameter}_live`;
       const style = getComputedStyle(document.documentElement);
       const token = (name: string) => style.getPropertyValue(name).trim();
       let data: Data[];
-      if (comparison) {
+      if (observations) {
+        data = [
+          {
+            type: 'scatter',
+            mode: 'lines+markers',
+            name: 'Наблюдения',
+            x: observations.observed.map((p) => observationEnd(p, 15)),
+            y: observations.observed.map((p) => p.value),
+            connectgaps: false,
+            line: { color: token('--chart-observed'), width: 2 },
+            marker: { size: 4 },
+          },
+        ];
+        const archived = plottedForecasts(this.previousForecasts()).filter(
+          (p) => p.forecast_timestamp !== null,
+        );
+        if (archived.length)
+          data.push({
+            type: 'scatter',
+            mode: 'markers',
+            name: 'Архивные прогнозы · 15 минут',
+            x: archived.map((p) => p.forecast_timestamp),
+            y: archived.map((p) => p.prediction),
+            marker: { color: token('--chart-forecast'), size: 6, symbol: 'diamond' },
+            hovertemplate: '%{x|%d.%m.%Y %H:%M} UTC<br>%{y:.3f} МГц<extra>Архивный прогноз</extra>',
+          });
+      } else if (comparison) {
         data = comparisonTraces(comparison.items, {
           observed: token('--chart-observed'),
           forecast: token('--chart-forecast'),

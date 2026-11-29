@@ -22,7 +22,7 @@
     @case (0) {
       <h1>Для какой задачи<br />вам нужен прогноз?</h1>
       <p class="wizard-description">
-        Сохраним роль для будущих объяснений.<br />LLM пока не подключена. Роль можно изменить
+        Объяснения учитывают роль, доступные данные и параметры вашей задачи. Роль можно изменить
         позже.
       </p>
       <div class="role-grid" role="radiogroup" aria-label="Выберите роль">
@@ -34,7 +34,7 @@
             [attr.aria-checked]="role() === item.id"
             [attr.tabindex]="role() === item.id || (role() === null && $first) ? 0 : -1"
             [class.selected]="role() === item.id"
-            (click)="role.set(item.id)"
+            (click)="chooseRole(item.id)"
             (keydown)="roleKey($event)"
           >
             <span class="role-symbol">{{ item.symbol }}</span
@@ -48,6 +48,12 @@
           </button>
         }
       </div>
+      @if (role(); as selectedRole) {
+        <app-role-profile
+          [role]="selectedRole"
+          [initial]="drafts[selectedRole] ?? tasks.profiles()[selectedRole]"
+        />
+      }
     }
     @case (1) {
       <h1>Где наблюдаем<br />ионосферу?</h1>
@@ -71,10 +77,7 @@
             role="checkbox"
             [attr.aria-checked]="stations().includes(station.code)"
             [class.selected]="stations().includes(station.code)"
-            [disabled]="
-              (!station.active && !stations().includes(station.code)) ||
-              (stations().length >= 5 && !stations().includes(station.code))
-            "
+            [disabled]="stations().length >= 5 && !stations().includes(station.code)"
             (click)="toggle(station)"
           >
             <span class="checkbox">
@@ -87,7 +90,7 @@
               ><i [class.inactive]="!station.active"></i
               >{{
                 !station.active
-                  ? 'Неактивна'
+                  ? 'Нет подтверждённых свежих измерений'
                   : station.forecast_available === false
                     ? 'Станция работает · ожидаем данные для прогноза'
                     : station.freshness_status === 'fresh'
@@ -110,8 +113,7 @@
               <p class="empty-small">Станции не найдены. Попробуйте другой запрос.</p>
             } @else {
               <p class="empty-small" role="status">
-                Сейчас нет станций с подтверждёнными свежими измерениями. Ожидаем обновление. Список
-                обновляется автоматически каждые 30 секунд.
+                Каталог станций пока пуст. Проверяем обновления автоматически каждые 30 секунд.
               </p>
               <button type="button" (click)="catalog.load()">Обновить сейчас</button>
             }

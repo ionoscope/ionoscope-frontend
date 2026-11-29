@@ -15,13 +15,15 @@
   } @else if (card().status === 'error') {
     <div class="forecast-card-heading">
       <h2>{{ card().station }}</h2>
-      <span class="badge danger">Недоступно</span>
+      <span class="badge">Доступные данные</span>
     </div>
-    @if (card().error; as error) {
-      <app-error-state [error]="error" [busy]="busy()" (retry)="refresh.emit()" />
-    }
     @if (!historical()) {
-      <app-weekly-only [station]="card().station" />
+      <app-weekly-only
+        [station]="card().station"
+        [role]="role()"
+        [busy]="busy()"
+        (refreshForecast)="refresh.emit()"
+      />
     }
   } @else if (forecast(); as f) {
     <div class="forecast-card-heading">
@@ -73,17 +75,7 @@
         </p>
       }
     }
-    @if (expired()) {
-      <div class="notice error">
-        <div>
-          <strong>Прогноз устарел</strong>
-          <p>Срок действия закончился. Запросите новые данные.</p>
-        </div>
-        <button class="secondary-button" [disabled]="busy()" (click)="refresh.emit()">
-          <app-icon name="refresh" /> Обновить
-        </button>
-      </div>
-    } @else {
+    @if (!expired()) {
       @if (stale()) {
         <div class="notice warning">
           {{ freshnessMessage() }}
@@ -106,69 +98,41 @@
       </div>
     }
     <app-chart-card [forecast]="f" [historical]="historical()" />
+    @if (!historical()) {
+      <p class="chart-history-note" role="status">
+        @if (f.observation_timestamp) {
+          Последнее измерение: {{ f.observation_timestamp | date: 'dd.MM.yyyy HH:mm' : 'UTC' }} UTC.
+        }
+        Последний прогноз на {{ f.forecast_timestamp | date: 'dd.MM.yyyy HH:mm' : 'UTC' }} UTC.
+        @if (expired()) {
+          Срок его действия истёк.
+        }
+        Данные и график обновляются автоматически раз в минуту.
+      </p>
+      <button class="secondary-button" [disabled]="busy()" (click)="refresh.emit()">
+        Обновить прогноз
+      </button>
+      @if (card().error) {
+        <p class="chart-history-note">
+          Обновление пока недоступно. Сохранены последние полученные данные; проверим повторно
+          автоматически.
+        </p>
+      }
+    }
     <details class="data-details">
       <summary>
         Таблица наблюдений и прогноза <span class="muted">{{ f.table.rows.length }} строк</span>
       </summary>
       <app-data-table [forecast]="f" />
     </details>
-    <section class="explanation-block">
-      <div class="section-heading">
-        <h3>
-          <span class="explain-symbol"><app-icon name="llm" /></span> Объяснение
-        </h3>
-        @if (explanation().status === 'streaming') {
-          <span class="small muted">Формируем ответ…</span>
-        }
-      </div>
-      @if (!explanationsEnabled) {
-        <p class="muted llm-disabled" role="status">
-          LLM не подключена. Текстовое объяснение пока недоступно.
-        </p>
-      } @else {
-        <div
-          aria-live="polite"
-          aria-atomic="false"
-          [attr.aria-busy]="explanation().status === 'streaming'"
-        >
-          <p class="explanation-text">
-            {{ explanation().text }}
-            @if (explanation().status === 'streaming') {
-              <span class="stream-cursor" aria-hidden="true"></span>
-            }
-          </p>
-        </div>
-        @if (explanation().error; as error) {
-          <div class="explanation-error">
-            <p>{{ error.message }}</p>
-            @if (!expired() && error.code === 'forecast_expired') {
-              <button class="text-button" [disabled]="busy()" (click)="refresh.emit()">
-                <app-icon name="refresh" /> Обновить прогноз
-              </button>
-            } @else if (!expired()) {
-              <button class="text-button" (click)="retryExplanation()">
-                <app-icon name="refresh" /> Повторить
-              </button>
-            }
-          </div>
-        }
-        @if (explanation().status === 'idle' && !explanation().text) {
-          <p class="muted">
-            {{
-              expired()
-                ? 'Объяснение для этого прогноза недоступно.'
-                : 'Объяснение не было сохранено.'
-            }}
-          </p>
-          @if (!expired()) {
-            <button class="text-button" (click)="retryExplanation()">Получить объяснение</button>
-          }
-        }
-      }
-      <p class="disclaimer">
-        Точечный прогноз без оценки неопределённости. Учитывайте ограничения модели при принятии
-        решений.
-      </p>
-    </section>
+    <app-dataset-explanation
+      [station]="f.station"
+      [role]="role()"
+      kind="forecast"
+      [forecastId]="f.forecast_id"
+      [title]="
+        historical() || expired() ? 'Объяснение сохранённого прогноза' : 'Рекомендации по прогнозу'
+      "
+    />
   }
 </article>

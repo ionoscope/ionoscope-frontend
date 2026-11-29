@@ -23,7 +23,9 @@ function nullableTime(v: unknown): boolean {
   return v === null || timestamp(v);
 }
 export function isRole(v: unknown): v is Role {
-  return v === 'drone_pilot' || v === 'geodesist' || v === 'aviation_emergency';
+  return (
+    v === 'hf_operator' || v === 'drone_pilot' || v === 'geodesist' || v === 'aviation_emergency'
+  );
 }
 export function isSelection(v: unknown): v is Selection {
   return (

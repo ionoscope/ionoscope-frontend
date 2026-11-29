@@ -1,4 +1,5 @@
 import { ActionMenuComponent, MenuAction } from '../ui/action-menu.component';
+import { DatasetExplanationComponent } from '../ui/dataset-explanation.component';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -55,7 +56,14 @@ export class ChartDialogComponent {
 }
 @Component({
   selector: 'app-chart-card',
-  imports: [PlotlyChartComponent, IconComponent, DecimalPipe, DatePipe, ActionMenuComponent],
+  imports: [
+    PlotlyChartComponent,
+    IconComponent,
+    DecimalPipe,
+    DatePipe,
+    ActionMenuComponent,
+    DatasetExplanationComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="section-heading">
       <h3>Наблюдения и две модели <span class="muted">UTC</span></h3>
@@ -111,7 +119,26 @@ export class ChartDialogComponent {
     @if (note()) {
       <p class="chart-history-note">{{ note() }}</p>
     }
+    <app-dataset-explanation
+      [station]="forecast().station"
+      [role]="forecast().role"
+      kind="observations"
+      [forecastId]="historical() ? forecast().forecast_id : null"
+      title="Объяснение измерений"
+      [revision]="forecast().source_timestamp"
+    />
     @if (weekly(); as experiment) {
+      @defer (on viewport) {
+        <app-dataset-explanation
+          [station]="forecast().station"
+          [role]="forecast().role"
+          kind="weekly"
+          title="Объяснение недельного эксперимента"
+          [revision]="experiment.generated_at"
+        />
+      } @placeholder {
+        <p class="chart-history-note">Объяснение недельного эксперимента</p>
+      }
       <p class="chart-history-note">
         Экспериментальная модель: прогноз на 7 суток с шагом 15 минут. Обучена
         {{ experiment.trained_at | date: 'dd.MM HH:mm' : 'UTC' }} UTC · следующее обучение
@@ -140,6 +167,18 @@ export class ChartDialogComponent {
         Для оценки всей недели нужно минимум 7 дней работы.
       </p>
     } @else {
+      @if (!historical()) {
+        @defer (on viewport) {
+          <app-dataset-explanation
+            [station]="forecast().station"
+            [role]="forecast().role"
+            kind="weekly"
+            title="Объяснение недельного эксперимента"
+          />
+        } @placeholder {
+          <p class="chart-history-note">Объяснение недельного эксперимента</p>
+        }
+      }
       <p class="chart-history-note">{{ weeklyNote() }}</p>
     }
     <p class="chart-history-note">

@@ -1,6 +1,6 @@
 export const environment = {
   production: true,
   useMocks: false,
-  explanationsEnabled: false,
+  explanationsEnabled: true,
   apiUrl: '/api/v1',
 };
