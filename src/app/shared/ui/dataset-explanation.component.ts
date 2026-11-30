@@ -21,6 +21,16 @@ interface Explanation {
     assumed_profile_fields?: string[];
     profile?: { communication_mode?: string; gnss_mode?: string; required_accuracy_m?: number };
     data_status: string;
+    hf_outlook?: Explanation['context']['forecast_outlook'];
+    forecast_outlook?: {
+      selection: 'session' | 'next_interval' | 'past_session' | 'no_matching_interval';
+      target_start?: string;
+      target_end?: string;
+      predicted_mhz?: number;
+      observed_interval_mhz?: number;
+      observed_at?: string;
+      minutes_before_target_end?: number;
+    };
     period_start?: string;
     period_end?: string;
     sample_count: number;
@@ -116,6 +126,33 @@ interface Explanation {
             Расчёт выпущен {{ value.context.generated_at | date: 'dd.MM.yyyy HH:mm' : 'UTC' }} UTC.
           </p>
         }
+        @if (value.context.forecast_outlook ?? value.context.hf_outlook; as hf) {
+          @if (hf.predicted_mhz !== null && hf.predicted_mhz !== undefined) {
+            <p>
+              <strong>{{
+                hf.selection === 'session' ? 'Интервал задачи' : 'Ближайший интервал'
+              }}</strong>
+              · {{ hf.target_start | date: 'dd.MM.yyyy HH:mm' : 'UTC' }} —
+              {{ hf.target_end | date: 'dd.MM.yyyy HH:mm' : 'UTC' }} UTC · прогноз foF2
+              {{ hf.predicted_mhz | number: '1.2-3' }} МГц.
+            </p>
+          } @else {
+            <p>Действующего прогнозного интервала для выбранного времени в этом наборе нет.</p>
+          }
+          @if (hf.observed_interval_mhz !== null && hf.observed_interval_mhz !== undefined) {
+            <p>
+              Исходный интервал · foF2 {{ hf.observed_interval_mhz | number: '1.2-3' }} МГц.
+              Последнее измерение интервала
+              {{ hf.observed_at | date: 'dd.MM.yyyy HH:mm' : 'UTC' }} UTC.
+              @if (
+                hf.minutes_before_target_end !== null && hf.minutes_before_target_end !== undefined
+              ) {
+                До конца прогнозного интервала —
+                {{ hf.minutes_before_target_end | number: '1.0-2' }} мин.
+              }
+            </p>
+          }
+        }
         @if (
           value.context.sample_count &&
           value.context.minimum_mhz !== undefined &&
@@ -136,7 +173,10 @@ interface Explanation {
         }
         @if (value.context.last_value_mhz !== null && value.context.last_value_mhz !== undefined) {
           <p>
-            <strong>foF2: {{ value.context.last_value_mhz | number: '1.2-3' }} МГц.</strong>
+            <strong
+              >{{ kind() === 'weekly' ? 'foF2 в конце недели' : 'foF2' }}:
+              {{ value.context.last_value_mhz | number: '1.2-3' }} МГц.</strong
+            >
             @if (
               value.context.observed_period_median_mhz !== null &&
               value.context.observed_period_median_mhz !== undefined
