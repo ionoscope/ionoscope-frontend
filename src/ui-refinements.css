@@ -1,0 +1,99 @@
+/* Compact chat layout and shared date/time controls. */
+.composer-panel {
+  padding: 12px 17px 10px;
+}
+
+.composer-prompt {
+  min-height: 28px;
+}
+
+.composer-note {
+  margin-top: 8px;
+}
+
+/* A consistent hierarchy, while keeping the user's text-size preference. */
+.forecast-card-heading h2 {
+  font-size: 1.125rem;
+}
+.prediction-value {
+  font-size: 2rem;
+  line-height: 1.2;
+}
+.prediction-value span {
+  font-size: 1rem;
+}
+app-dataset-explanation .explanation-block h3,
+app-dataset-explanation .explanation-block h4 {
+  font-size: 1rem;
+  line-height: 1.4;
+}
+app-dataset-explanation .explanation-block > p[role='status'],
+app-dataset-explanation .explanation-text {
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+.explanation-details,
+.model-details,
+.observation-details {
+  margin: 12px 0;
+  font-size: 0.8125rem;
+}
+.explanation-details > summary,
+.model-details > summary,
+.observation-details > summary {
+  cursor: pointer;
+  padding: 4px 0;
+  color: var(--muted);
+}
+.explanation-toggle {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 0.8125rem;
+}
+.explanation-details[open] > summary,
+.model-details[open] > summary {
+  margin-bottom: 8px;
+}
+.ref-content-nav {
+  padding: 12px 16px;
+}
+.ref-content-nav nav {
+  margin-top: 8px;
+}
+.session-fields {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 12px 0;
+}
+.session-fields input[type='time'] {
+  width: 112px;
+}
+.calendar-time {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  margin-top: 8px;
+}
+.calendar-time > span:first-child {
+  margin-right: auto;
+  align-self: center;
+  font-size: 12px;
+}
+.calendar-time label {
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.calendar-time select {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px;
+  font-size: 14px;
+}

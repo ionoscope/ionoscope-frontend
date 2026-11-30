@@ -4,10 +4,11 @@ import { Role } from '../../core/api/api.models';
 import { roleLabel } from '../../core/config/roles';
 import { TaskProfile, emptyTaskProfile } from '../../state/task-context.store';
 import { coordinateFields, pathFields, digitalFields } from '../../state/path-fields';
+import { DatePickerComponent } from '../../shared/ui/date-picker.component';
 
 @Component({
   selector: 'app-role-profile',
-  imports: [FormsModule],
+  imports: [FormsModule, DatePickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './role-profile.component.html',
   styles: [
@@ -63,6 +64,26 @@ export class RoleProfileComponent implements OnChanges {
   readonly draft = emptyTaskProfile();
   channels = '';
   sessionLocal = '';
+  sessionDate(): string {
+    return this.sessionLocal.split('T')[0] ?? '';
+  }
+  sessionTime(): string {
+    return this.sessionLocal.split('T')[1] ?? '';
+  }
+  setSessionDate(date: string): void {
+    this.sessionLocal = date ? `${date}T${this.sessionTime() || '12:00'}` : '';
+  }
+  setSessionTime(time: string): void {
+    if (!time) {
+      this.sessionLocal = '';
+      return;
+    }
+    const now = new Date();
+    const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 10);
+    this.sessionLocal = `${this.sessionDate() || today}T${time}`;
+  }
   readonly profileError = signal(false);
   ngOnChanges(): void {
     const profile = this.initial() ?? emptyTaskProfile();

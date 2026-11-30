@@ -139,33 +139,36 @@ export class ChartDialogComponent {
       } @placeholder {
         <p class="chart-history-note">Объяснение недельного эксперимента</p>
       }
-      <p class="chart-history-note">
-        Экспериментальная модель: прогноз на 7 суток с шагом 15 минут. Обучена
-        {{ experiment.trained_at | date: 'dd.MM HH:mm' : 'UTC' }} UTC · следующее обучение
-        {{ experiment.next_training_at | date: 'dd.MM HH:mm' : 'UTC' }} UTC. Прогноз рассчитан
-        {{ experiment.generated_at | date: 'dd.MM HH:mm' : 'UTC' }} UTC из последних доступных
-        суток: покрытие {{ experiment.input_coverage_percent | number: '1.0-1' }}%.
-      </p>
       @if (experiment.worker_stale || experiment.forecast_stale) {
         <p class="notice warning">
           Эксперимент не обновляется вовремя. Линия недельного прогноза скрыта.
         </p>
       }
-      <div class="chart-metrics" aria-label="Качество недельной модели по горизонту">
-        @for (metric of experiment.metrics; track metric.horizon) {
-          <span
-            >{{ metric.horizon }}: {{ metric.count }}/{{ metric.due_count }} завершившихся
-            интервалов с фактом · MAE
-            {{ metric.mae === null ? '—' : (metric.mae | number: '1.3-3') }} МГц · RMSE
-            {{ metric.rmse === null ? '—' : (metric.rmse | number: '1.3-3') }} МГц</span
-          >
-        }
-      </div>
-      <p class="chart-history-note">
-        Считаются только прогнозы, сохранённые до начала интервала наблюдения. Ошибки недельной и
-        текущей 15-минутной модели относятся к разным горизонтам. Автоматической замены модели нет.
-        Для оценки всей недели нужно минимум 7 дней работы.
-      </p>
+      <details class="model-details">
+        <summary>Недельная модель: расчёт и точность</summary>
+        <p class="chart-history-note">
+          Экспериментальная модель: прогноз на 7 суток с шагом 15 минут. Обучена
+          {{ experiment.trained_at | date: 'dd.MM HH:mm' : 'UTC' }} UTC · следующее обучение
+          {{ experiment.next_training_at | date: 'dd.MM HH:mm' : 'UTC' }} UTC. Прогноз рассчитан
+          {{ experiment.generated_at | date: 'dd.MM HH:mm' : 'UTC' }} UTC из последних доступных
+          суток: покрытие {{ experiment.input_coverage_percent | number: '1.0-1' }}%.
+        </p>
+        <div class="chart-metrics" aria-label="Качество недельной модели по горизонту">
+          @for (metric of experiment.metrics; track metric.horizon) {
+            <span
+              >{{ metric.horizon }}: {{ metric.count }}/{{ metric.due_count }} завершившихся
+              интервалов с фактом · MAE
+              {{ metric.mae === null ? '—' : (metric.mae | number: '1.3-3') }} МГц · RMSE
+              {{ metric.rmse === null ? '—' : (metric.rmse | number: '1.3-3') }} МГц</span
+            >
+          }
+        </div>
+        <p class="chart-history-note">
+          Считаются только прогнозы, сохранённые до начала интервала наблюдения. Ошибки недельной и
+          текущей 15-минутной модели относятся к разным горизонтам. Автоматической замены модели
+          нет. Для оценки всей недели нужно минимум 7 дней работы.
+        </p>
+      </details>
     } @else {
       @if (!historical()) {
         @defer (on viewport) {
@@ -181,11 +184,14 @@ export class ChartDialogComponent {
       }
       <p class="chart-history-note">{{ weeklyNote() }}</p>
     }
-    <p class="chart-history-note">
-      Синий — наблюдения станции, оранжевый — текущая модель, фиолетовый — новая недельная модель. У
-      текущей модели нет недельного прогноза: её линия содержит сохранённые расчёты на 15 минут.
-      Точки совмещены по концу интервала. Недельный прогноз обновляется раз в сутки.
-    </p>`,
+    <details class="model-details">
+      <summary>Как читать график</summary>
+      <p class="chart-history-note">
+        Синий — наблюдения станции, оранжевый — текущая модель, фиолетовый — новая недельная модель.
+        У текущей модели нет недельного прогноза: её линия содержит сохранённые расчёты на 15 минут.
+        Точки совмещены по концу интервала. Недельный прогноз обновляется раз в сутки.
+      </p>
+    </details>`,
 })
 export class ChartCardComponent {
   readonly actions: MenuAction[] = [

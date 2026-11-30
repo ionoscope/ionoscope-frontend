@@ -57,6 +57,24 @@ interface Explanation {
         margin-top: 1rem;
         margin-bottom: 0.25rem;
       }
+      .llm-answer {
+        margin-top: 12px;
+        padding: 12px 16px;
+        border-left: 3px solid #c46100;
+        border-radius: 0 10px 10px 0;
+        background: #fff8f0;
+      }
+      .llm-answer h4 {
+        margin-top: 0;
+        margin-bottom: 8px;
+      }
+      .llm-answer .explanation-text {
+        margin: 0;
+      }
+      :host-context([data-theme='dark']) .llm-answer {
+        background: #30271e;
+        border-left-color: #ffad3d;
+      }
     `,
   ],
   template: `<section class="explanation-block">
@@ -65,87 +83,106 @@ interface Explanation {
       <p class="muted" role="status">Готовим объяснение…</p>
     }
     @if (result(); as value) {
-      @if (value.context.assumed_profile_fields?.length) {
-        <p role="note" class="small muted">
-          Автоматически выбраны условные параметры для объяснения:
-          @if (value.context.assumed_profile_fields.includes('communication_mode')) {
-            связь NVIS;
-          }
-          @if (value.context.assumed_profile_fields.includes('gnss_mode')) {
-            режим {{ value.context.profile?.gnss_mode }};
-          }
-          @if (value.context.assumed_profile_fields.includes('required_accuracy_m')) {
-            требуемая точность {{ value.context.profile?.required_accuracy_m }} м;
-          }
-          это допущения для примера, а не ваши данные или подтверждённые характеристики
-          оборудования. Изменить их можно в настройках роли.
-        </p>
-      }
-      <app-monitoring-panel
-        [weather]="value.context.space_weather"
-        [path]="value.context.path_calculation"
-      />
-      @if (value.context.period_end) {
-        <p class="small muted">
-          Данные за {{ value.context.period_start | date: 'dd.MM.yyyy HH:mm' : 'UTC' }} —
-          {{ value.context.period_end | date: 'dd.MM.yyyy HH:mm' : 'UTC' }} UTC.
-        </p>
-      }
-      @if (value.context.generated_at) {
-        <p class="small muted">
-          Расчёт выпущен {{ value.context.generated_at | date: 'dd.MM.yyyy HH:mm' : 'UTC' }} UTC.
-        </p>
-      }
-      @if (
-        value.context.sample_count &&
-        value.context.minimum_mhz !== undefined &&
-        value.context.maximum_mhz !== undefined
-      ) {
-        <p class="small muted">
-          Точек: {{ value.context.sample_count }} · foF2:
-          {{ value.context.minimum_mhz | number: '1.2-3' }}–{{
-            value.context.maximum_mhz | number: '1.2-3'
-          }}
-          МГц.
-        </p>
-      }
-      @if (value.context.data_status === 'historical' || value.context.data_status === 'stale') {
-        <p class="small muted">
-          Архивные или устаревшие данные: объяснение не описывает текущие условия.
-        </p>
-      }
-      @if (value.context.last_value_mhz !== null && value.context.last_value_mhz !== undefined) {
-        <p>
-          <strong>foF2: {{ value.context.last_value_mhz | number: '1.2-3' }} МГц.</strong>
-          @if (
-            value.context.observed_period_median_mhz !== null &&
-            value.context.observed_period_median_mhz !== undefined
-          ) {
-            Медиана измерений за показанный период:
-            {{ value.context.observed_period_median_mhz | number: '1.2-3' }} МГц.
-          }
-          @if (
-            value.context.deviation_percent !== null &&
-            value.context.deviation_percent !== undefined
-          ) {
-            Медиана за 30 суток для того же времени UTC:
-            {{ value.context.reference_median_mhz | number: '1.2-3' }} МГц. Отклонение:
-            {{ value.context.deviation_percent | number: '1.1-1' }}%.
-          } @else {
-            Отклонение от 30-суточной медианы не рассчитано: недостаточно сопоставимых наблюдений.
-          }
-          @if (
-            value.context.trend_delta_mhz !== null && value.context.trend_delta_mhz !== undefined
-          ) {
-            Изменение между соседними измерениями:
-            {{ value.context.trend_delta_mhz | number: '1.2-3' }} МГц.
-          } @else {
-            Тренд по этому набору не определён.
-          }
-        </p>
-      }
-      <h4>Что это означает для вашей задачи</h4>
-      <p class="explanation-text">{{ value.meaning }}</p>
+      <details class="explanation-details">
+        <summary>Данные и условия расчёта</summary>
+        @if (value.context.assumed_profile_fields?.length) {
+          <p role="note" class="small muted">
+            Автоматически выбраны условные параметры для объяснения:
+            @if (value.context.assumed_profile_fields.includes('communication_mode')) {
+              связь NVIS;
+            }
+            @if (value.context.assumed_profile_fields.includes('gnss_mode')) {
+              режим {{ value.context.profile?.gnss_mode }};
+            }
+            @if (value.context.assumed_profile_fields.includes('required_accuracy_m')) {
+              требуемая точность {{ value.context.profile?.required_accuracy_m }} м;
+            }
+            это допущения для примера, а не ваши данные или подтверждённые характеристики
+            оборудования. Изменить их можно в настройках роли.
+          </p>
+        }
+        <app-monitoring-panel
+          [weather]="value.context.space_weather"
+          [path]="value.context.path_calculation"
+        />
+        @if (value.context.period_end) {
+          <p class="small muted">
+            Данные за {{ value.context.period_start | date: 'dd.MM.yyyy HH:mm' : 'UTC' }} —
+            {{ value.context.period_end | date: 'dd.MM.yyyy HH:mm' : 'UTC' }} UTC.
+          </p>
+        }
+        @if (value.context.generated_at) {
+          <p class="small muted">
+            Расчёт выпущен {{ value.context.generated_at | date: 'dd.MM.yyyy HH:mm' : 'UTC' }} UTC.
+          </p>
+        }
+        @if (
+          value.context.sample_count &&
+          value.context.minimum_mhz !== undefined &&
+          value.context.maximum_mhz !== undefined
+        ) {
+          <p class="small muted">
+            Точек: {{ value.context.sample_count }} · foF2:
+            {{ value.context.minimum_mhz | number: '1.2-3' }}–{{
+              value.context.maximum_mhz | number: '1.2-3'
+            }}
+            МГц.
+          </p>
+        }
+        @if (value.context.data_status === 'historical' || value.context.data_status === 'stale') {
+          <p class="small muted">
+            Архивные или устаревшие данные: объяснение не описывает текущие условия.
+          </p>
+        }
+        @if (value.context.last_value_mhz !== null && value.context.last_value_mhz !== undefined) {
+          <p>
+            <strong>foF2: {{ value.context.last_value_mhz | number: '1.2-3' }} МГц.</strong>
+            @if (
+              value.context.observed_period_median_mhz !== null &&
+              value.context.observed_period_median_mhz !== undefined
+            ) {
+              Медиана измерений за показанный период:
+              {{ value.context.observed_period_median_mhz | number: '1.2-3' }} МГц.
+            }
+            @if (
+              value.context.deviation_percent !== null &&
+              value.context.deviation_percent !== undefined
+            ) {
+              Медиана за 30 суток для того же времени UTC:
+              {{ value.context.reference_median_mhz | number: '1.2-3' }} МГц. Отклонение:
+              {{ value.context.deviation_percent | number: '1.1-1' }}%.
+            } @else {
+              Отклонение от 30-суточной медианы не рассчитано: недостаточно сопоставимых наблюдений.
+            }
+            @if (
+              value.context.trend_delta_mhz !== null && value.context.trend_delta_mhz !== undefined
+            ) {
+              Изменение между соседними измерениями:
+              {{ value.context.trend_delta_mhz | number: '1.2-3' }} МГц.
+            } @else {
+              Тренд по этому набору не определён.
+            }
+          </p>
+        }
+      </details>
+      <div class="llm-answer">
+        <h4>Объяснение IonoScope · для вашей задачи</h4>
+        @if (value.meaning.length > 360 && !expanded()) {
+          <p class="explanation-text">{{ previewMeaning(value.meaning) }}</p>
+        } @else {
+          <p class="explanation-text">{{ value.meaning }}</p>
+        }
+        @if (value.meaning.length > 360) {
+          <button
+            type="button"
+            class="text-button explanation-toggle"
+            [attr.aria-expanded]="expanded()"
+            (click)="expanded.set(!expanded())"
+          >
+            {{ expanded() ? 'Свернуть' : 'Читать полностью — включая ограничения' }}
+          </button>
+        }
+      </div>
     }
     @if (error()) {
       <p role="status">Объяснение временно недоступно. График остаётся доступен.</p>
@@ -165,6 +202,11 @@ export class DatasetExplanationComponent {
   readonly result = signal<Explanation | null>(null);
   readonly loading = signal(false);
   readonly error = signal(false);
+  readonly expanded = signal(false);
+  previewMeaning(text: string): string {
+    const end = text.lastIndexOf(' ', 320);
+    return text.slice(0, end > 0 ? end : 320) + '…';
+  }
   private readonly retry = signal(0);
   private readonly http = inject(HttpClient);
   private readonly tasks = inject(TaskContextStore);
@@ -182,6 +224,7 @@ export class DatasetExplanationComponent {
     this.revision();
     this.retry();
     this.result.set(null);
+    this.expanded.set(false);
     this.error.set(false);
     this.loading.set(true);
     const request = this.http

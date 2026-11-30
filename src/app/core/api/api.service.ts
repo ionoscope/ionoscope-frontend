@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, retry, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ForecastRequest, ForecastResponse, ParameterInfo, StationInfo } from './api.models';
 import { isForecast, isParameter, isStation, record } from './guards';
@@ -11,7 +11,9 @@ export class ApiService {
   private readonly http = inject(HttpClient);
   async stations(): Promise<StationInfo[]> {
     const data = await firstValueFrom(
-      this.http.get<unknown>(`${environment.apiUrl}/forecast/stations`),
+      this.http
+        .get<unknown>(`${environment.apiUrl}/forecast/stations`)
+        .pipe(timeout(12_000), retry({ count: 1, delay: 500 })),
     );
     if (!record(data) || !Array.isArray(data['stations']) || !data['stations'].every(isStation))
       throw fromCode('upstream_error');
@@ -19,7 +21,9 @@ export class ApiService {
   }
   async parameters(): Promise<ParameterInfo[]> {
     const data = await firstValueFrom(
-      this.http.get<unknown>(`${environment.apiUrl}/forecast/parameters`),
+      this.http
+        .get<unknown>(`${environment.apiUrl}/forecast/parameters`)
+        .pipe(timeout(12_000), retry({ count: 1, delay: 500 })),
     );
     if (!Array.isArray(data) || !data.every(isParameter)) throw fromCode('upstream_error');
     return data;

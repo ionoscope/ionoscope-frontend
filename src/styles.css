@@ -4,6 +4,7 @@
 @import './theme.css';
 @import './chat-layout.css';
 @import './reference.css';
+@import './ui-refinements.css';
 /* Shared typography; no remote or bundled Apple font files. */
 :root {
   --font-sans:

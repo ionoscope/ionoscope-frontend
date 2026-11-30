@@ -14,7 +14,22 @@
       >Разрешённые каналы, МГц
       <input [(ngModel)]="channels" placeholder="3.5; 7.1 — через точку с запятой"
     /></label>
-    <label>Время сеанса (местное) <input type="datetime-local" [(ngModel)]="sessionLocal" /></label>
+    <div class="session-fields" role="group" aria-label="Время сеанса (местное)">
+      <span>Время сеанса (местное)</span>
+      <app-date-picker
+        label="Дата сеанса (местная)"
+        [value]="sessionDate()"
+        [withTime]="true"
+        [timeValue]="sessionTime()"
+        (valueChange)="setSessionDate($event)"
+        (timeChange)="setSessionTime($event)"
+      />
+      @if (sessionLocal) {
+        <button type="button" class="text-button" (click)="sessionLocal = ''">
+          Сбросить время
+        </button>
+      }
+    </div>
     @if (draft.communication_mode === 'long_distance') {
       <fieldset>
         <legend>Параметры месячного расчёта P.533</legend>

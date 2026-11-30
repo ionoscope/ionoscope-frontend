@@ -171,7 +171,7 @@
     }
     <button
       class="primary-button"
-      [disabled]="!canContinue() || catalog.loading()"
+      [disabled]="!canContinue() || (catalog.loading() && step() > 0 && !catalog.stations().length)"
       (click)="next()"
     >
       {{

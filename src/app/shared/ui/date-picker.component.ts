@@ -12,10 +12,11 @@ import {
 } from '@angular/core';
 import { IconComponent } from './icon.component';
 import { monthGrid, shiftDay } from './calendar';
+import { FormsModule } from '@angular/forms';
 let nextCalendar = 0;
 @Component({
   selector: 'app-date-picker',
-  imports: [CdkConnectedOverlay, CdkOverlayOrigin, A11yModule, IconComponent],
+  imports: [CdkConnectedOverlay, CdkOverlayOrigin, A11yModule, IconComponent, FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<button
       #trigger
@@ -28,7 +29,12 @@ let nextCalendar = 0;
       [attr.aria-label]="label() + ': ' + display()"
       (click)="toggle()"
     >
-      <app-icon name="calendar" /><span [class.muted]="!value()">{{ display() }}</span></button
+      <app-icon name="calendar" /><span [class.muted]="!value()"
+        >{{ display() }}
+        @if (withTime() && value()) {
+          · {{ timeValue() || '12:00' }}
+        }
+      </span></button
     ><ng-template
       cdkConnectedOverlay
       [cdkConnectedOverlayOrigin]="origin"
@@ -85,6 +91,36 @@ let nextCalendar = 0;
             </button>
           }
         </div>
+        @if (withTime()) {
+          <div class="calendar-time" role="group" aria-label="Время сеанса (местное)">
+            <span>Время (местное)</span>
+            <label
+              >Часы
+              <select
+                aria-label="Часы сеанса"
+                [ngModel]="hour()"
+                (ngModelChange)="setTime($event, minute())"
+              >
+                @for (hour of hours; track hour) {
+                  <option [value]="hour">{{ hour }}</option>
+                }
+              </select>
+            </label>
+            <span>:</span>
+            <label
+              >Минуты
+              <select
+                aria-label="Минуты сеанса"
+                [ngModel]="minute()"
+                (ngModelChange)="setTime(hour(), $event)"
+              >
+                @for (minute of minutes; track minute) {
+                  <option [value]="minute">{{ minute }}</option>
+                }
+              </select>
+            </label>
+          </div>
+        }
         <div class="calendar-footer">
           <button
             type="button"
@@ -93,19 +129,36 @@ let nextCalendar = 0;
             (click)="choose(today)"
           >
             Сегодня</button
-          ><button type="button" class="text-button" (click)="close()">Закрыть</button>
+          ><button type="button" class="text-button" (click)="close()">
+            {{ withTime() ? 'Готово' : 'Закрыть' }}
+          </button>
         </div>
       </section></ng-template
     >`,
 })
 export class DatePickerComponent {
   readonly value = input('');
+  readonly withTime = input(false);
+  readonly timeValue = input('');
+  readonly timeChange = output<string>();
+  readonly hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+  readonly minutes = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+  readonly hour = computed(() => (this.timeValue() || '12:00').split(':')[0] ?? '12');
+  readonly minute = computed(() => (this.timeValue() || '12:00').split(':')[1] ?? '00');
+  setTime(hour: string, minute: string): void {
+    this.timeChange.emit(`${hour}:${minute}`);
+  }
   readonly label = input('Выберите дату');
   readonly min = input('');
   readonly max = input('');
   readonly valueChange = output<string>();
   readonly id = `calendar-${nextCalendar++}-`;
-  readonly today = new Date().toISOString().slice(0, 10);
+  get today(): string {
+    const now = new Date();
+    return new Date(now.getTime() - (this.withTime() ? now.getTimezoneOffset() * 60000 : 0))
+      .toISOString()
+      .slice(0, 10);
+  }
   readonly open = signal(false);
   readonly month = signal(new Date().getUTCMonth());
   readonly year = signal(new Date().getUTCFullYear());
@@ -146,7 +199,7 @@ export class DatePickerComponent {
   choose(iso: string): void {
     if (this.disabled(iso)) return;
     this.valueChange.emit(iso);
-    this.close();
+    if (!this.withTime()) this.close();
   }
   moveMonth(delta: number): void {
     const date = new Date(Date.UTC(this.year(), this.month() + delta, 1));
