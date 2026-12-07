@@ -10,24 +10,43 @@ import { IconComponent } from '../../shared/ui/icon.component';
 import { environment } from '../../../environments/environment';
 import { Dialog } from '@angular/cdk/dialog';
 import { CatalogStore } from '../../state/catalog.store';
+import { AccountControlsComponent } from '../auth/account-controls.component';
 @Component({
   selector: 'app-onboarding',
-  imports: [SelectionWizardComponent, IconComponent, ThemeToggleComponent],
+  imports: [
+    SelectionWizardComponent,
+    IconComponent,
+    ThemeToggleComponent,
+    AccountControlsComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    .onboarding-header {
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    .onboarding-actions {
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+  `,
   template: `<main class="onboarding" id="main-content">
-    <header class="onboarding-header">
-      <a class="brand" href="/" aria-label="IonoScope — главная"
-        ><span class="brand-mark"><app-icon name="wave" /></span>IonoScope<span class="brand-tag"
-          >ИОНОСФЕРА · ПРОГНОЗ</span
-        ></a
-      >
-      <div class="onboarding-actions">
-        <button class="text-button" (click)="openArchive()">
-          <app-icon name="clock" />Архив прогнозов</button
-        ><button class="icon-button" aria-label="Настройки оформления" (click)="settings()">
-          <app-icon name="settings" /></button
-        ><app-theme-toggle />
+    <header>
+      <div class="onboarding-header">
+        <a class="brand" href="/" aria-label="IonoScope — главная"
+          ><span class="brand-mark"><app-icon name="wave" /></span>IonoScope<span class="brand-tag"
+            >ИОНОСФЕРА · ПРОГНОЗ</span
+          ></a
+        >
+        <div class="onboarding-actions">
+          <button class="text-button" (click)="openArchive()">
+            <app-icon name="clock" />Архив прогнозов</button
+          ><button class="icon-button" aria-label="Настройки оформления" (click)="settings()">
+            <app-icon name="settings" /></button
+          ><app-theme-toggle />
+        </div>
       </div>
+      <app-account-controls />
     </header>
     <app-selection-wizard
       [initial]="selection.value()"

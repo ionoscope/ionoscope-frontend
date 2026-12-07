@@ -1,14 +1,44 @@
-import { ChangeDetectionStrategy, Component, OnChanges, input, signal } from '@angular/core';
+import { Dialog } from '@angular/cdk/dialog';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnChanges,
+  OnInit,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
 import { Role } from '../../core/api/api.models';
+import { appError } from '../../core/api/errors';
+import { PreferencesService, Preset, SavedPlace } from '../../core/api/preferences.service';
 import { roleLabel } from '../../core/config/roles';
 import { TaskProfile, emptyTaskProfile } from '../../state/task-context.store';
 import { coordinateFields, pathFields, digitalFields } from '../../state/path-fields';
+import { CatalogStore } from '../../state/catalog.store';
 import { DatePickerComponent } from '../../shared/ui/date-picker.component';
+import {
+  ConfirmDialogComponent,
+  ConfirmDialogData,
+} from '../../shared/ui/confirm-dialog.component';
+import { NameDialogData, RenameDialogComponent } from '../../shared/ui/rename-dialog.component';
+import { Point, PointPickerComponent } from './point-picker.component';
+
+type PointTarget = 'main' | 'receiver';
+
+function localDateTime(value: string | null): string {
+  if (!value) return '';
+  const time = new Date(value);
+  return Number.isFinite(time.getTime())
+    ? new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+    : '';
+}
 
 @Component({
   selector: 'app-role-profile',
-  imports: [FormsModule, DatePickerComponent],
+  imports: [FormsModule, DatePickerComponent, PointPickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './role-profile.component.html',
   styles: [
@@ -51,10 +81,19 @@ import { DatePickerComponent } from '../../shared/ui/date-picker.component';
       summary {
         cursor: pointer;
       }
+      .preset-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+      }
     `,
   ],
 })
-export class RoleProfileComponent implements OnChanges {
+export class RoleProfileComponent implements OnChanges, OnInit {
+  private readonly preferences = inject(PreferencesService);
+  private readonly dialog = inject(Dialog);
+  readonly catalog = inject(CatalogStore);
   readonly role = input.required<Role>();
   readonly initial = input<TaskProfile>();
   readonly roleLabel = roleLabel;
@@ -62,6 +101,20 @@ export class RoleProfileComponent implements OnChanges {
   readonly pathFields = pathFields;
   readonly digitalFields = digitalFields;
   readonly draft = emptyTaskProfile();
+  readonly places = signal<SavedPlace[]>([]);
+  private readonly presets = signal<Preset[]>([]);
+  readonly rolePresets = computed(() => this.presets().filter(({ role }) => role === this.role()));
+  readonly presetId = signal('');
+  readonly selectedPreset = computed(() =>
+    this.rolePresets().find(({ id }) => id === this.presetId()),
+  );
+  readonly receiverName = signal('');
+  readonly preferencesLoading = signal(false);
+  readonly preferencesError = signal('');
+  readonly mutationError = signal('');
+  readonly mutationBusy = signal(false);
+  readonly preferencesBusy = computed(() => this.preferencesLoading() || this.mutationBusy());
+  readonly placeSaved = signal(false);
   channels = '';
   sessionLocal = '';
   sessionDate(): string {
@@ -85,15 +138,145 @@ export class RoleProfileComponent implements OnChanges {
     this.sessionLocal = `${this.sessionDate() || today}T${time}`;
   }
   readonly profileError = signal(false);
+  ngOnInit(): void {
+    void this.loadPreferences();
+  }
   ngOnChanges(): void {
-    const profile = this.initial() ?? emptyTaskProfile();
+    this.presetId.set('');
+    this.fillProfile(this.initial() ?? {});
+  }
+  private fillProfile(value: Partial<TaskProfile>): void {
+    const profile = { ...emptyTaskProfile(), ...structuredClone(value) };
     this.profileError.set(false);
-    Object.assign(this.draft, structuredClone(profile));
+    this.receiverName.set('');
+    Object.assign(this.draft, profile);
     this.channels = profile.allowed_channels_mhz.join('; ');
-    const time = profile.session_time ? new Date(profile.session_time) : null;
-    this.sessionLocal = time
-      ? new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-      : '';
+    this.sessionLocal = localDateTime(profile.session_time);
+  }
+  async loadPreferences(): Promise<void> {
+    if (this.preferencesBusy()) return;
+    this.preferencesLoading.set(true);
+    this.preferencesError.set('');
+    const results = await Promise.allSettled([
+      this.preferences.places().then((places) => this.places.set(places)),
+      this.preferences.presets().then((presets) => this.presets.set(presets)),
+    ]);
+    const failed = results.find((result) => result.status === 'rejected');
+    if (failed?.status === 'rejected') this.preferencesError.set(appError(failed.reason).message);
+    this.preferencesLoading.set(false);
+  }
+  pickPoint(target: PointTarget, point: Point): void {
+    if (target === 'main') {
+      this.draft.location = point.name;
+      this.draft.latitude = point.latitude;
+      this.draft.longitude = point.longitude;
+    } else {
+      this.draft.rx_latitude = point.latitude;
+      this.draft.rx_longitude = point.longitude;
+      this.receiverName.set(point.name);
+    }
+  }
+  canSavePlace(target: PointTarget): boolean {
+    return !this.preferencesBusy() && this.coordinates(target) !== null;
+  }
+  async namePlace(target: PointTarget): Promise<void> {
+    const name = await this.askName({
+      title: 'Сохранить место',
+      name: (target === 'main' ? this.draft.location : this.receiverName()) ?? '',
+      maxLength: 160,
+    });
+    if (name) await this.savePlace(target, name);
+  }
+  async savePlace(target: PointTarget, name: string): Promise<void> {
+    const coords = this.coordinates(target);
+    if (!coords || !name.trim()) return;
+    this.placeSaved.set(false);
+    await this.mutate(async () => {
+      const place = await this.preferences.createPlace({
+        name: name.trim(),
+        ...coords,
+        note: null,
+      });
+      this.places.update((places) => [...places, place]);
+      this.placeSaved.set(true);
+    });
+  }
+  private coordinates(target: PointTarget): Pick<Point, 'latitude' | 'longitude'> | null {
+    const latitude = target === 'main' ? this.draft.latitude : this.draft.rx_latitude;
+    const longitude = target === 'main' ? this.draft.longitude : this.draft.rx_longitude;
+    return latitude != null &&
+      longitude != null &&
+      Number.isFinite(latitude) &&
+      Math.abs(latitude) <= 90 &&
+      Number.isFinite(longitude) &&
+      Math.abs(longitude) <= 180
+      ? { latitude, longitude }
+      : null;
+  }
+  applyPreset(preset: Preset): void {
+    if (preset.role === this.role()) this.fillProfile(preset.profile);
+  }
+  async savePreset(): Promise<void> {
+    const profile = this.readProfile();
+    if (!profile) return;
+    const role = this.role();
+    const name = await this.askName({ title: 'Сохранить набор параметров' });
+    if (!name) return;
+    await this.mutate(async () => {
+      const preset = await this.preferences.createPreset({ name, role, profile });
+      this.presets.update((presets) => [...presets, preset]);
+      if (role === this.role()) this.presetId.set(preset.id);
+    });
+  }
+  async renamePreset(preset: Preset): Promise<void> {
+    const name = await this.askName({ title: 'Переименовать набор параметров', name: preset.name });
+    if (!name || name === preset.name) return;
+    await this.mutate(async () => {
+      const updated = await this.preferences.renamePreset(preset, name);
+      this.presets.update((presets) =>
+        presets.map((item) => (item.id === preset.id ? updated : item)),
+      );
+    });
+  }
+  async deletePreset(preset: Preset): Promise<void> {
+    const ref = this.dialog.open<boolean, ConfirmDialogData>(ConfirmDialogComponent, {
+      data: {
+        title: 'Удалить набор параметров?',
+        message: preset.name,
+        action: 'Удалить',
+      },
+      ariaLabel: 'Удалить набор параметров',
+      width: '420px',
+      maxWidth: '92vw',
+    });
+    if (!(await firstValueFrom(ref.closed))) return;
+    await this.mutate(async () => {
+      await this.preferences.deletePreset(preset.id);
+      this.presets.update((presets) => presets.filter(({ id }) => id !== preset.id));
+      if (this.presetId() === preset.id) this.presetId.set('');
+    });
+  }
+  private askName(data: NameDialogData): Promise<string | undefined> {
+    return firstValueFrom(
+      this.dialog.open<string, NameDialogData>(RenameDialogComponent, {
+        data,
+        ariaLabel: data.title,
+        width: '420px',
+        maxWidth: '92vw',
+      }).closed,
+    );
+  }
+  private async mutate(action: () => Promise<void>): Promise<void> {
+    if (this.preferencesBusy()) return;
+    this.mutationBusy.set(true);
+    this.mutationError.set('');
+    try {
+      await action();
+    } catch (error: unknown) {
+      this.mutationError.set(appError(error).message);
+    } finally {
+      this.mutationBusy.set(false);
+    }
   }
   readProfile(): TaskProfile | null {
     const channels = this.channels.trim()
@@ -108,7 +291,7 @@ export class RoleProfileComponent implements OnChanges {
     }
     const numeric: [number | null, number, number, boolean][] = [
       [this.draft.base_length_km, 0, 20040, false],
-      [this.draft.required_accuracy_m, 0.000001, 10000, false],
+      [this.draft.required_accuracy_m, Number.MIN_VALUE, 10000, false],
       [this.draft.receiver_frequencies, 1, 5, true],
       [this.draft.satellites, 0, 200, true],
     ];
@@ -132,7 +315,12 @@ export class RoleProfileComponent implements OnChanges {
     return {
       ...this.draft,
       allowed_channels_mhz: channels,
-      session_time: this.sessionLocal ? new Date(this.sessionLocal).toISOString() : null,
+      session_time:
+        this.sessionLocal === localDateTime(this.draft.session_time)
+          ? this.draft.session_time
+          : this.sessionLocal
+            ? new Date(this.sessionLocal).toISOString()
+            : null,
     };
   }
 }

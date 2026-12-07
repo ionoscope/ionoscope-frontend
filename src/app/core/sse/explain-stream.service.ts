@@ -1,10 +1,11 @@
-import { Injectable, Signal, signal } from '@angular/core';
+import { Injectable, Signal, inject, signal } from '@angular/core';
 import { AppError, Role } from '../api/api.models';
 import { appError, fromCode } from '../api/errors';
 import { record } from '../api/guards';
 import { environment } from '../../../environments/environment';
 import { MOCK_EXPLANATIONS, mockMode } from '../../mocks/fixtures';
 import { SseParser } from './sse-parser';
+import { SessionService } from '../auth/session.service';
 
 export interface ExplainState {
   status: 'idle' | 'streaming' | 'done' | 'error';
@@ -19,6 +20,8 @@ export interface ExplainHandle {
 
 @Injectable({ providedIn: 'root' })
 export class ExplainStreamService {
+  private readonly session = inject(SessionService);
+
   get enabled(): boolean {
     return environment.explanationsEnabled;
   }
@@ -37,11 +40,13 @@ export class ExplainStreamService {
         else {
           const response = await fetch(`${environment.apiUrl}/explain`, {
             method: 'POST',
+            credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
             body: JSON.stringify({ forecast_id: forecastId, role }),
             signal: controller.signal,
           });
           if (!response.ok) {
+            if (response.status === 401) this.session.unauthorized(true);
             const body: unknown = await response.json().catch(() => null);
             throw appError(body);
           }

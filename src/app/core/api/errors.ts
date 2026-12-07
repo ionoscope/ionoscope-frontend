@@ -3,6 +3,12 @@ import { AppError } from './api.models';
 import { record } from './guards';
 
 const messages: Record<string, string> = {
+  invalid_credentials: 'Неверная электронная почта или пароль.',
+  too_many_attempts: 'Слишком много попыток входа. Повторите позже.',
+  unauthenticated: 'Сеанс завершён. Войдите снова.',
+  invite_invalid: 'Приглашение недействительно, просрочено или уже использовано.',
+  not_found: 'Сохранённая запись не найдена.',
+  invalid_request: 'Проверьте введённые данные.',
   invalid_station: 'Станция не найдена. Выберите другую.',
   station_not_found: 'Станция не найдена. Выберите другую.',
   parameter_unavailable: 'Этот признак пока недоступен.',
@@ -34,6 +40,10 @@ export function fromCode(code: string): AppError {
       'parameter_unavailable',
       'station_inactive',
       'invalid_request',
+      'invalid_credentials',
+      'unauthenticated',
+      'invite_invalid',
+      'not_found',
     ].includes(code),
   };
 }

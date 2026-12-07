@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { Role } from '../core/api/api.models';
 import { ROLES } from '../core/config/roles';
+import { SESSION_STORAGE } from './storage';
 
 export interface TaskProfile {
   latitude: number | null;
@@ -75,10 +76,10 @@ export function emptyTaskProfile(): TaskProfile {
 type Profiles = Partial<Record<Role, TaskProfile>>;
 const sessionKey = 'ionoscope.task-profiles.v1';
 
-function restoreProfiles(): Profiles {
+function restoreProfiles(key: string): Profiles {
   const profiles: Profiles = {};
   try {
-    const stored = JSON.parse(sessionStorage.getItem(sessionKey) ?? '{}');
+    const stored = JSON.parse(SESSION_STORAGE.getItem(key) ?? '{}');
     for (const { id } of ROLES) {
       const saved = stored?.[id];
       if (
@@ -103,13 +104,42 @@ function restoreProfiles(): Profiles {
 
 @Injectable({ providedIn: 'root' })
 export class TaskContextStore {
-  readonly profiles = signal<Profiles>(restoreProfiles());
+  private key: string | null = null;
+  readonly profiles = signal<Profiles>({});
+
+  useAccount(email: string): void {
+    const key = sessionKey + ':' + email;
+    if (this.key === key) return;
+    this.key = key;
+    const legacy = restoreProfiles(sessionKey);
+    this.profiles.set({ ...legacy, ...restoreProfiles(key) });
+    if (Object.keys(legacy).length) {
+      try {
+        SESSION_STORAGE.setItem(key, JSON.stringify(this.profiles()));
+        SESSION_STORAGE.removeItem(sessionKey);
+      } catch {
+        return;
+      }
+    }
+  }
+
   save(role: Role, profile: TaskProfile): void {
     this.profiles.update((current) => ({ ...current, [role]: structuredClone(profile) }));
     try {
-      sessionStorage.setItem(sessionKey, JSON.stringify(this.profiles()));
+      if (this.key) SESSION_STORAGE.setItem(this.key, JSON.stringify(this.profiles()));
     } catch {
       // The in-memory profile remains available to all cards.
+    }
+  }
+
+  clear(): void {
+    this.profiles.set({});
+    const key = this.key;
+    this.key = null;
+    try {
+      if (key) SESSION_STORAGE.removeItem(key);
+    } catch {
+      return;
     }
   }
 }
