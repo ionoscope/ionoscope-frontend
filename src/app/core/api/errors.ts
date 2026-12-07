@@ -6,6 +6,8 @@ const messages: Record<string, string> = {
   invalid_credentials: 'Неверная электронная почта или пароль.',
   too_many_attempts: 'Слишком много попыток входа. Повторите позже.',
   unauthenticated: 'Сеанс завершён. Войдите снова.',
+  forbidden: 'Требуются права администратора.',
+  conflict: 'Нельзя выполнить действие из-за текущего состояния учётной записи.',
   invite_invalid: 'Приглашение недействительно, просрочено или уже использовано.',
   not_found: 'Сохранённая запись не найдена.',
   invalid_request: 'Проверьте введённые данные.',
@@ -22,13 +24,17 @@ const messages: Record<string, string> = {
 };
 export function appError(value: unknown): AppError {
   if (record(value) && typeof value['code'] === 'string' && typeof value['retryable'] === 'boolean')
-    return fromCode(value['code']);
+    return withStatus(value['code'], value['status']);
   const body: unknown = value instanceof HttpErrorResponse ? value.error : value;
   const code =
     record(body) && record(body['detail']) && typeof body['detail']['code'] === 'string'
       ? body['detail']['code']
       : 'upstream_error';
-  return fromCode(code);
+  return withStatus(code, value instanceof HttpErrorResponse ? value.status : undefined);
+}
+function withStatus(code: string, status: unknown): AppError {
+  const error = fromCode(code);
+  return typeof status === 'number' ? { ...error, status } : error;
 }
 export function fromCode(code: string): AppError {
   return {
@@ -42,6 +48,8 @@ export function fromCode(code: string): AppError {
       'invalid_request',
       'invalid_credentials',
       'unauthenticated',
+      'forbidden',
+      'conflict',
       'invite_invalid',
       'not_found',
     ].includes(code),

@@ -55,7 +55,7 @@ describe('mock account API', () => {
       email: MOCK_INVITE.email,
     });
     await expect(firstValueFrom(client.get(inviteUrl))).rejects.toMatchObject({ status: 404 });
-    await expect(me()).resolves.toEqual({ email: MOCK_INVITE.email });
+    await expect(me()).resolves.toEqual({ email: MOCK_INVITE.email, is_admin: false });
 
     const defaults = { role: 'aviation_emergency', stations: ['TR169'] };
     await expect(firstValueFrom(client.put(api + '/me/defaults', defaults))).resolves.toEqual(
@@ -102,5 +102,69 @@ describe('mock account API', () => {
     await expect(
       firstValueFrom(client.delete(item, { observe: 'response' })),
     ).resolves.toMatchObject({ status: 204 });
+  });
+
+  it('manages mock accounts and accepts the latest invite with the assigned role', async () => {
+    const url = api + '/admin/users';
+    const email = 'new+admin@example.test';
+    const path = `${url}/${encodeURIComponent(email)}`;
+    const password = 'a demo password';
+    const me = () => firstValueFrom(client.get(api + '/auth/me'));
+    const list = () => firstValueFrom(client.get(url));
+    const login = () => firstValueFrom(client.post(api + '/auth/login', MOCK_ACCOUNT));
+    const inviteEndpoint = (link: string) => api + '/auth' + new URL(link).pathname;
+    const error = (status: number, code: string) => ({ status, error: { detail: { code } } });
+
+    await expect(list()).rejects.toMatchObject(error(401, 'unauthenticated'));
+    await login();
+    await expect(me()).resolves.toEqual({ email: MOCK_ACCOUNT.email, is_admin: true });
+    await expect(
+      firstValueFrom(client.post(url, { email: 'invalid', is_admin: false })),
+    ).rejects.toMatchObject({ status: 422 });
+    const created = await firstValueFrom(
+      client.post<{ invite_url: string }>(url, { email, is_admin: false }, { observe: 'response' }),
+    );
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ email });
+    const original = inviteEndpoint(created.body?.invite_url ?? '');
+    await expect(list()).resolves.toContainEqual({
+      email,
+      is_admin: false,
+      status: 'invited',
+      created_at: expect.any(String),
+    });
+
+    await expect(firstValueFrom(client.post(original, { password }))).resolves.toEqual({ email });
+    await expect(list()).rejects.toMatchObject(error(403, 'forbidden'));
+    await login();
+    await expect(
+      firstValueFrom(client.put(path + '/admin', { is_admin: true }, { observe: 'response' })),
+    ).resolves.toMatchObject({ status: 200 });
+    const reset = await firstValueFrom(client.post<{ invite_url: string }>(path + '/reset', null));
+    const replacement = inviteEndpoint(reset.invite_url);
+    expect(replacement).not.toBe(original);
+    await expect(firstValueFrom(client.get(original))).rejects.toMatchObject({ status: 404 });
+    await expect(
+      firstValueFrom(client.post(api + '/auth/login', { email, password })),
+    ).rejects.toMatchObject({ status: 401 });
+    await firstValueFrom(client.post(replacement, { password }));
+    await expect(me()).resolves.toEqual({ email, is_admin: true });
+
+    await expect(
+      firstValueFrom(client.put(path + '/admin', { is_admin: false })),
+    ).rejects.toMatchObject(error(409, 'conflict'));
+    await expect(firstValueFrom(client.post(path + '/disable', null))).rejects.toMatchObject(
+      error(409, 'conflict'),
+    );
+    await login();
+    await expect(
+      firstValueFrom(client.post(path + '/disable', null, { observe: 'response' })),
+    ).resolves.toMatchObject({ status: 204 });
+    await expect(list()).resolves.toContainEqual(
+      expect.objectContaining({ email, status: 'disabled' }),
+    );
+    await expect(
+      firstValueFrom(client.post(api + '/auth/login', { email, password })),
+    ).rejects.toMatchObject({ status: 401 });
   });
 });

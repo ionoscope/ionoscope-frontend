@@ -7,6 +7,8 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { routes } from '../../app.routes';
+import { AccountControlsComponent } from '../../features/auth/account-controls.component';
 import { InviteComponent } from '../../features/auth/invite.component';
 import { LoginComponent } from '../../features/auth/login.component';
 import { MOCK_STATIONS } from '../../mocks/fixtures';
@@ -21,8 +23,9 @@ TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
 
 @Component({
   selector: 'app-session-test',
+  imports: [AccountControlsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: 'Прогноз',
+  template: '<app-account-controls />',
 })
 class ProtectedComponent {}
 
@@ -43,6 +46,9 @@ describe('account session', () => {
     TestBed.resetTestingModule();
     sessionStorage.clear();
     localStorage.clear();
+    const adminRoute = routes
+      .find((route) => route.canActivateChild)
+      ?.children?.find((route) => route.path === 'admin/users');
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([errorInterceptor, sessionInterceptor])),
@@ -54,7 +60,15 @@ describe('account session', () => {
           {
             path: '',
             canActivateChild: [requireSession],
-            children: [{ path: 'chat', component: ProtectedComponent }],
+            children: [
+              { path: 'chat', component: ProtectedComponent },
+              {
+                ...adminRoute,
+                path: 'admin/users',
+                loadComponent: undefined,
+                component: ProtectedComponent,
+              },
+            ],
           },
         ]),
       ],
@@ -71,10 +85,10 @@ describe('account session', () => {
     return vi.waitFor(() => http.expectOne({ url: prefix + path, method }));
   }
 
-  async function authenticated() {
+  async function authenticated(isAdmin = false) {
     const me = await request('/auth/me', 'GET');
     expect(me.request.withCredentials).toBe(true);
-    me.flush({ email });
+    me.flush({ email, is_admin: isAdmin });
     (await request('/me/defaults', 'GET')).flush({ role: 'drone_pilot', stations: ['TR169'] });
   }
 
@@ -104,13 +118,38 @@ describe('account session', () => {
     expect(router.url).toBe(original);
   });
 
-  it('guards direct visits to a protected page', async () => {
+  it.each(['/chat?tab=forecast', '/admin/users'])('requires a session for %s', async (url) => {
     const harness = await RouterTestingHarness.create();
-    const navigation = harness.navigateByUrl('/chat?tab=forecast');
+    const navigation = harness.navigateByUrl(url);
     (await request('/auth/me', 'GET')).flush(expired, unauthorized);
     await navigation;
     const router = TestBed.inject(Router);
-    expect(router.parseUrl(router.url).queryParams['returnUrl']).toBe('/chat?tab=forecast');
+    expect(router.parseUrl(router.url).queryParams['returnUrl']).toBe(url);
+  });
+
+  it('opens the users route and shows its navigation link for an admin', async () => {
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/admin/users');
+    await authenticated(true);
+    await navigation;
+
+    expect(TestBed.inject(SessionService).isAdmin()).toBe(true);
+    expect(TestBed.inject(Router).url).toBe('/admin/users');
+    expect(
+      harness.routeNativeElement?.querySelector('a[href="/admin/users"]')?.textContent?.trim(),
+    ).toBe('Пользователи');
+  });
+
+  it('redirects a non-admin from the users route and hides the navigation link', async () => {
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/admin/users');
+    await authenticated();
+    (await request('/auth/me', 'GET')).flush({ email, is_admin: false });
+    await navigation;
+
+    expect(TestBed.inject(SessionService).isAdmin()).toBe(false);
+    expect(TestBed.inject(Router).url).toBe('/chat');
+    expect(harness.routeNativeElement?.querySelector('a[href="/admin/users"]')).toBeNull();
   });
 
   it('opens an invite, sets the password and enters the signed-in app', async () => {
@@ -126,7 +165,7 @@ describe('account session', () => {
     accept.flush({ email });
     await authenticated();
     await submit;
-    expect(TestBed.inject(SessionService).user()).toEqual({ email });
+    expect(TestBed.inject(SessionService).user()).toEqual({ email, is_admin: false });
     expect(TestBed.inject(Router).url).toBe('/chat');
   });
 
@@ -171,12 +210,12 @@ describe('account session', () => {
   it('does not request failed defaults again on every navigation', async () => {
     const harness = await RouterTestingHarness.create();
     const first = harness.navigateByUrl('/chat');
-    (await request('/auth/me', 'GET')).flush({ email });
+    (await request('/auth/me', 'GET')).flush({ email, is_admin: false });
     (await request('/me/defaults', 'GET')).flush(null, { status: 503, statusText: 'Unavailable' });
     await first;
     await harness.navigateByUrl('/login');
     const second = harness.navigateByUrl('/chat');
-    (await request('/auth/me', 'GET')).flush({ email });
+    (await request('/auth/me', 'GET')).flush({ email, is_admin: false });
     await second;
     http.expectNone(prefix + '/me/defaults');
   });

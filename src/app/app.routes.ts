@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes } from '@angular/router';
+import { requireAdmin } from './core/auth/admin.guard';
 import { requireSession } from './core/auth/session.guard';
 import { SelectionStore } from './state/selection.store';
 
@@ -33,6 +34,12 @@ export const routes: Routes = [
         path: 'chat',
         canActivate: [selected],
         loadComponent: () => import('./features/chat/chat.component').then((m) => m.ChatComponent),
+      },
+      {
+        path: 'admin/users',
+        canActivate: [requireAdmin],
+        loadComponent: () =>
+          import('./features/admin/users.component').then((m) => m.UsersComponent),
       },
       { path: '', pathMatch: 'full', redirectTo: 'chat' },
       {

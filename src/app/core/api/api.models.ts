@@ -131,6 +131,7 @@ export interface AppError {
   code: string;
   message: string;
   retryable: boolean;
+  status?: number;
 }
 
 export type VerificationStatus =

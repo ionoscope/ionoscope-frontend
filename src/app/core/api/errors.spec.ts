@@ -14,6 +14,7 @@ describe('API errors', () => {
       code: 'station_not_found',
       message: 'Станция не найдена. Выберите другую.',
       retryable: false,
+      status: 404,
     });
   });
   it.each([null, 'bad', { detail: [] }, new HttpErrorResponse({ status: 0 })])(
