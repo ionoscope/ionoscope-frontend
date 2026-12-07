@@ -12,12 +12,12 @@ export class ApiService {
   async stations(): Promise<StationInfo[]> {
     const data = await firstValueFrom(
       this.http
-        .get<unknown>(`${environment.apiUrl}/forecast/stations`)
+        .get<unknown>(`${environment.apiUrl}/forecast/stations`, { params: { active_only: true } })
         .pipe(timeout(12_000), retry({ count: 1, delay: 500 })),
     );
     if (!record(data) || !Array.isArray(data['stations']) || !data['stations'].every(isStation))
       throw fromCode('upstream_error');
-    return data['stations'];
+    return data['stations'].filter((station) => station.active);
   }
   async parameters(): Promise<ParameterInfo[]> {
     const data = await firstValueFrom(

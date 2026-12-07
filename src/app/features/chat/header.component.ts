@@ -5,9 +5,15 @@ import { environment } from '../../../environments/environment';
 import { ThemeToggleComponent } from '../../shared/ui/theme-toggle.component';
 import { NotificationCenterComponent } from '../../shared/ui/notification-center.component';
 import { IconComponent } from '../../shared/ui/icon.component';
+import { AccountControlsComponent } from '../auth/account-controls.component';
 @Component({
   selector: 'app-chat-header',
-  imports: [IconComponent, ThemeToggleComponent, NotificationCenterComponent],
+  imports: [
+    IconComponent,
+    ThemeToggleComponent,
+    NotificationCenterComponent,
+    AccountControlsComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<header class="chat-header">
     <div class="header-main-row">
@@ -37,6 +43,7 @@ import { IconComponent } from '../../shared/ui/icon.component';
         ><app-theme-toggle />
       </div>
     </div>
+    <app-account-controls />
     <nav class="selection-chips" aria-label="Параметры прогноза">
       <button
         class="selection-chip role-chip"

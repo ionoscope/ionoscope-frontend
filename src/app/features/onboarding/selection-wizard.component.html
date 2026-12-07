@@ -159,6 +159,22 @@
       {{ error.message }} <button class="text-button" (click)="catalog.load()">Повторить</button>
     </div>
   }
+  @if (step() === 2 && !singleField()) {
+    <button
+      type="button"
+      class="text-button"
+      [disabled]="savingDefaults() || !validStations()"
+      (click)="saveDefaults()"
+    >
+      Использовать роль и станции по умолчанию
+    </button>
+    @if (defaultsSaved()) {
+      <p class="muted" role="status">Настройки по умолчанию сохранены.</p>
+    }
+    @if (defaultsError()) {
+      <p class="notice error" role="alert">{{ defaultsError() }}</p>
+    }
+  }
   <div class="wizard-footer">
     @if (singleField()) {
       <button class="secondary-button" (click)="cancelled.emit()">Отмена</button>

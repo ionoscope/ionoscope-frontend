@@ -26,6 +26,15 @@ export const MOCK_STATIONS: StationInfo[] = [
     freshness_status: 'stale',
     mock: true,
   },
+  {
+    code: 'MOCK3',
+    name: 'Неактивная станция · мок',
+    lat: 55,
+    lon: 42,
+    active: false,
+    freshness_status: 'missing',
+    mock: true,
+  },
 ];
 export const MOCK_PARAMETERS: ParameterInfo[] = [
   { id: 'foF2', label: 'Критическая частота слоя F2', unit: 'MHz', available: true },

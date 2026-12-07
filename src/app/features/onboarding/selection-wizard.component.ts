@@ -10,6 +10,7 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Role, Selection, StationInfo } from '../../core/api/api.models';
@@ -18,6 +19,8 @@ import { CatalogStore } from '../../state/catalog.store';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { RoleProfileComponent } from './role-profile.component';
 import { TaskContextStore, TaskProfile } from '../../state/task-context.store';
+import { SessionService } from '../../core/auth/session.service';
+import { appError } from '../../core/api/errors';
 
 @Component({
   selector: 'app-selection-wizard',
@@ -40,16 +43,28 @@ export class SelectionWizardComponent {
   readonly parameter = signal('foF2');
   readonly search = signal('');
   readonly tasks = inject(TaskContextStore);
+  private readonly session = inject(SessionService);
+  readonly savingDefaults = signal(false);
+  readonly defaultsError = signal('');
+  readonly defaultsSaved = signal(false);
   readonly drafts: Partial<Record<Role, TaskProfile>> = {};
   private readonly editor = viewChild(RoleProfileComponent);
   private readonly initialization = effect(() => {
     const initial = this.initial();
+    const defaults = untracked(this.session.defaults);
     this.step.set(this.startStep());
-    this.role.set(initial?.role ?? null);
-    this.stations.set(initial ? [...initial.stations] : []);
+    this.role.set(initial?.role ?? defaults?.role ?? null);
+    this.stations.set([...new Set(initial?.stations ?? defaults?.stations ?? [])].slice(0, 5));
     this.parameter.set(initial?.parameter ?? 'foF2');
   });
   private readonly loading = this.catalog.load();
+  private readonly removeInactiveStations = effect(() => {
+    if (this.catalog.loading() || this.catalog.error()) return;
+    const available = this.catalog.stations();
+    const current = this.stations();
+    const active = current.filter((code) => available.some((station) => station.code === code));
+    if (active.length !== current.length) this.stations.set(active);
+  });
   constructor() {
     const refresh = setInterval(() => void this.catalog.load(), 30_000);
     inject(DestroyRef).onDestroy(() => clearInterval(refresh));
@@ -79,6 +94,7 @@ export class SelectionWizardComponent {
           : this.role() !== null && this.validStations() && this.validParameter(),
   );
   toggle(station: StationInfo): void {
+    this.defaultsSaved.set(false);
     this.stations.update((list) =>
       list.includes(station.code)
         ? list.filter((code) => code !== station.code)
@@ -86,6 +102,21 @@ export class SelectionWizardComponent {
           ? [...list, station.code]
           : list,
     );
+  }
+  async saveDefaults(): Promise<void> {
+    const role = this.role();
+    if (this.savingDefaults() || !role || !this.validStations()) return;
+    this.savingDefaults.set(true);
+    this.defaultsError.set('');
+    this.defaultsSaved.set(false);
+    try {
+      await this.session.saveDefaults({ role, stations: this.stations() });
+      this.defaultsSaved.set(true);
+    } catch (error: unknown) {
+      this.defaultsError.set(appError(error).message);
+    } finally {
+      this.savingDefaults.set(false);
+    }
   }
   next(): void {
     if (!this.canContinue()) return;

@@ -1,6 +1,62 @@
 <section class="profile" aria-labelledby="profile-heading">
   <h2 id="profile-heading">Параметры задачи · {{ roleLabel(role()) }}</h2>
   <p class="muted">Можно указать свои параметры или продолжить без них.</p>
+  <div class="preset-actions" role="group" aria-label="Наборы параметров">
+    @if (rolePresets().length) {
+      <select
+        aria-label="Сохранённый набор параметров"
+        [ngModel]="presetId()"
+        (ngModelChange)="presetId.set($event)"
+      >
+        <option value="">Набор параметров</option>
+        @for (item of rolePresets(); track item.id) {
+          <option [value]="item.id">{{ item.name }}</option>
+        }
+      </select>
+    }
+    @if (selectedPreset(); as preset) {
+      <button type="button" class="secondary-button" (click)="applyPreset(preset)">
+        Применить
+      </button>
+      <button
+        type="button"
+        class="text-button"
+        [disabled]="preferencesBusy()"
+        (click)="renamePreset(preset)"
+      >
+        Переименовать
+      </button>
+      <button
+        type="button"
+        class="text-button"
+        [disabled]="preferencesBusy()"
+        (click)="deletePreset(preset)"
+      >
+        Удалить
+      </button>
+    }
+    <button
+      type="button"
+      class="secondary-button"
+      [disabled]="preferencesBusy()"
+      (click)="savePreset()"
+    >
+      Сохранить как набор
+    </button>
+  </div>
+  @if (preferencesError()) {
+    <p class="notice error" role="alert">
+      {{ preferencesError() }}
+      <button
+        type="button"
+        class="text-button"
+        [disabled]="preferencesBusy()"
+        (click)="loadPreferences()"
+      >
+        Повторить
+      </button>
+    </p>
+  }
   @if (role() === 'hf_operator') {
     <label
       >Связь
@@ -17,6 +73,17 @@
     @if (draft.communication_mode === 'long_distance') {
       <fieldset>
         <legend>Параметры месячного расчёта P.533</legend>
+        <app-point-picker
+          label="Выбрать место или станцию приёмника"
+          [places]="places()"
+          [stations]="catalog.stations()"
+          [canSave]="canSavePlace('receiver')"
+          (pick)="pickPoint('receiver', $event)"
+          (save)="namePlace('receiver')"
+        />
+        @if (receiverName()) {
+          <p class="muted small">Приёмник · {{ receiverName() }}</p>
+        }
         @for (field of pathFields; track field.key) {
           <label
             >{{ field.label }}
@@ -26,6 +93,10 @@
               [max]="field.max"
               [step]="field.step"
               [(ngModel)]="draft[field.key]"
+              (ngModelChange)="
+                (field.key === 'rx_latitude' || field.key === 'rx_longitude') &&
+                  receiverName.set('')
+              "
           /></label>
         }
         <label
@@ -97,12 +168,13 @@
         <option value="FIX">FIX</option>
         <option value="FLOAT">FLOAT</option>
         <option value="NO_FIX">Нет фиксации</option>
+        <option value="unknown">Неизвестно</option>
       </select></label
     >
     <label>Длина базы, км <input type="number" min="0" [(ngModel)]="draft.base_length_km" /></label>
     <label
       >Требуемая точность, м
-      <input type="number" min="0.001" step="0.001" [(ngModel)]="draft.required_accuracy_m"
+      <input type="number" min="0" step="any" [(ngModel)]="draft.required_accuracy_m"
     /></label>
     <label
       >Число частот приёмника
@@ -128,6 +200,14 @@
   </div>
   <details>
     <summary>Место работы и координаты</summary>
+    <app-point-picker
+      label="Выбрать место или станцию"
+      [places]="places()"
+      [stations]="catalog.stations()"
+      [canSave]="canSavePlace('main')"
+      (pick)="pickPoint('main', $event)"
+      (save)="namePlace('main')"
+    />
     <label
       >Место работы
       <input [(ngModel)]="draft.location" maxlength="160" placeholder="Город или район"
@@ -145,6 +225,12 @@
     }
     <p class="small muted">Если координаты не указаны, покажем мониторинг в точке станции.</p>
   </details>
+  @if (placeSaved()) {
+    <p class="small muted" role="status">Место сохранено.</p>
+  }
+  @if (mutationError()) {
+    <p class="notice error" role="alert">{{ mutationError() }}</p>
+  }
   @if (profileError()) {
     <p role="status">
       Проверьте диапазоны чисел и укажите обе координаты каждой точки. Каналы задаются в МГц от 1,6
