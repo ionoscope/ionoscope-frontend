@@ -9,6 +9,14 @@ export interface ConfirmDialogData {
 @Component({
   selector: 'app-confirm-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    p {
+      overflow-wrap: anywhere;
+    }
+    .dialog-buttons {
+      flex-wrap: wrap;
+    }
+  `,
   template: `<section class="confirm-dialog">
     <h2>{{ data.title }}</h2>
     <p class="muted">

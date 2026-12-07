@@ -1,13 +1,20 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { SessionService } from '../../core/auth/session.service';
 import { appError } from '../../core/api/errors';
 
 @Component({
   selector: 'app-account-controls',
+  imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (session.user(); as user) {
       <span class="muted">{{ user.email }}</span>
+      @if (session.isAdmin()) {
+        <nav aria-label="Администрирование">
+          <a class="text-button" routerLink="/admin/users">Пользователи</a>
+        </nav>
+      }
       <button class="text-button" type="button" [disabled]="busy()" (click)="logout()">
         Выйти
       </button>

@@ -1,6 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { HttpClient, HttpContext, HttpContextToken } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { PRIMARY_OUTLET, Router, UrlTree } from '@angular/router';
 import { firstValueFrom, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -11,6 +11,10 @@ import { PreferencesDefaults, PreferencesService } from '../api/preferences.serv
 
 interface Account {
   email: string;
+}
+
+interface SessionAccount extends Account {
+  is_admin: boolean;
 }
 
 export const SESSION_GUARD_REQUEST = new HttpContextToken(() => false);
@@ -25,16 +29,17 @@ export class SessionService {
   private readonly tasks = inject(TaskContextStore);
   private readonly history = inject(HistoryStore);
   private readonly url = environment.apiUrl + '/auth';
-  private readonly account = signal<Account | null>(null);
+  private readonly account = signal<SessionAccount | null>(null);
   private readonly accountDefaults = signal<PreferencesDefaults | null>(null);
   readonly user = this.account.asReadonly();
+  readonly isAdmin = computed(() => this.user()?.is_admin === true);
   readonly defaults = this.accountDefaults.asReadonly();
 
   async check(url: string): Promise<true | UrlTree> {
     const context = new HttpContext().set(SESSION_GUARD_REQUEST, true);
     try {
       const user = await firstValueFrom(
-        this.http.get<Account>(this.url + '/me', { context }).pipe(timeout(12_000)),
+        this.http.get<SessionAccount>(this.url + '/me', { context }).pipe(timeout(12_000)),
       );
       if (this.user()?.email !== user.email) {
         this.accountDefaults.set(null);
