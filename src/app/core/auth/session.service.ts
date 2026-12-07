@@ -4,6 +4,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { PRIMARY_OUTLET, Router, UrlTree } from '@angular/router';
 import { firstValueFrom, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { HistoryStore } from '../../state/history.store';
 import { SelectionStore } from '../../state/selection.store';
 import { TaskContextStore } from '../../state/task-context.store';
 import { PreferencesDefaults, PreferencesService } from '../api/preferences.service';
@@ -22,6 +23,7 @@ export class SessionService {
   private readonly preferences = inject(PreferencesService);
   private readonly selection = inject(SelectionStore);
   private readonly tasks = inject(TaskContextStore);
+  private readonly history = inject(HistoryStore);
   private readonly url = environment.apiUrl + '/auth';
   private readonly account = signal<Account | null>(null);
   private readonly accountDefaults = signal<PreferencesDefaults | null>(null);
@@ -38,10 +40,13 @@ export class SessionService {
         this.accountDefaults.set(null);
         this.selection.useAccount(user.email);
         this.tasks.useAccount(user.email);
+        this.history.useAccount(user.email);
       }
       this.account.set(user);
       if (!this.defaults()) {
-        const defaults = await this.preferences.defaults(context).catch(() => null);
+        const defaults = await this.preferences
+          .defaults(context)
+          .catch((): PreferencesDefaults => ({ role: null, stations: [] }));
         if (!this.user()) return this.loginUrl(url);
         if (this.user()?.email === user.email) this.accountDefaults.set(defaults);
       }
@@ -68,10 +73,11 @@ export class SessionService {
   }
 
   async logout(): Promise<void> {
-    await firstValueFrom(this.http.post<void>(this.url + '/logout', null));
+    await firstValueFrom(this.http.post<void>(this.url + '/logout', null)).catch(() => undefined);
     this.expire();
     this.selection.clear();
     this.tasks.clear();
+    this.history.forget();
     await this.router.navigateByUrl('/login', { replaceUrl: true });
   }
 

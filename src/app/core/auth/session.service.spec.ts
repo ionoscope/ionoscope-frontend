@@ -13,6 +13,7 @@ import { MOCK_STATIONS } from '../../mocks/fixtures';
 import { ApiService } from '../api/api.service';
 import { errorInterceptor } from '../interceptors/error.interceptor';
 import { sessionInterceptor } from '../interceptors/session.interceptor';
+import { HistoryStore } from '../../state/history.store';
 import { requireSession } from './session.guard';
 import { SessionService } from './session.service';
 
@@ -141,6 +142,43 @@ describe('account session', () => {
     await logout;
     expect(session.user()).toBeNull();
     expect(TestBed.inject(Router).url).toBe('/login');
+  });
+
+  it('hides the previous account history after logout', async () => {
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/chat');
+    await authenticated();
+    await navigation;
+    TestBed.inject(HistoryStore).add({ role: 'geodesist', stations: ['TR169'], parameter: 'foF2' });
+    const logout = TestBed.inject(SessionService).logout();
+    (await request('/auth/logout', 'POST')).flush(null, { status: 204, statusText: 'No Content' });
+    await logout;
+    expect(TestBed.inject(HistoryStore).entries()).toEqual([]);
+  });
+
+  it('clears the local session when the logout request fails', async () => {
+    const harness = await RouterTestingHarness.create();
+    const navigation = harness.navigateByUrl('/chat');
+    await authenticated();
+    await navigation;
+    const session = TestBed.inject(SessionService);
+    const logout = session.logout();
+    (await request('/auth/logout', 'POST')).flush(expired, unauthorized);
+    await logout;
+    expect(session.user()).toBeNull();
+  });
+
+  it('does not request failed defaults again on every navigation', async () => {
+    const harness = await RouterTestingHarness.create();
+    const first = harness.navigateByUrl('/chat');
+    (await request('/auth/me', 'GET')).flush({ email });
+    (await request('/me/defaults', 'GET')).flush(null, { status: 503, statusText: 'Unavailable' });
+    await first;
+    await harness.navigateByUrl('/login');
+    const second = harness.navigateByUrl('/chat');
+    (await request('/auth/me', 'GET')).flush({ email });
+    await second;
+    http.expectNone(prefix + '/me/defaults');
   });
 
   it('requests active stations and excludes inactive entries', async () => {

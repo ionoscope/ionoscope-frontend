@@ -47,13 +47,14 @@ function isEntry(v: unknown): v is HistoryEntry {
 }
 export function persistHistory(
   storage: StorageLike,
+  key: string,
   entries: HistoryEntry[],
 ): { saved: HistoryEntry[]; limited: boolean } {
   const saved = entries.slice(0, 30);
   let limited = entries.length > 30;
   while (true) {
     try {
-      storage.setItem(KEY, JSON.stringify(saved));
+      storage.setItem(key, JSON.stringify(saved));
       return { saved, limited };
     } catch {
       limited = true;
@@ -62,25 +63,26 @@ export function persistHistory(
     }
   }
 }
+function restored(raw: unknown): HistoryEntry[] {
+  return Array.isArray(raw)
+    ? raw
+        .filter(isEntry)
+        .slice(0, 30)
+        .map((entry) => ({
+          ...entry,
+          cards: entry.cards.map((card) =>
+            card.status === 'loading'
+              ? { ...card, status: 'error', error: fromCode('forecast_unavailable') }
+              : card,
+          ),
+        }))
+    : [];
+}
 @Injectable({ providedIn: 'root' })
 export class HistoryStore {
   private readonly storage = inject(STORAGE);
-  private readonly raw = readJson(this.storage, KEY);
-  readonly entries = signal<HistoryEntry[]>(
-    Array.isArray(this.raw)
-      ? this.raw
-          .filter(isEntry)
-          .slice(0, 30)
-          .map((entry) => ({
-            ...entry,
-            cards: entry.cards.map((card) =>
-              card.status === 'loading'
-                ? { ...card, status: 'error', error: fromCode('forecast_unavailable') }
-                : card,
-            ),
-          }))
-      : [],
-  );
+  private key: string | null = null;
+  readonly entries = signal<HistoryEntry[]>([]);
   readonly activeId = signal<string | null>(null);
   readonly fromHistory = signal(false);
   readonly storageWarning = signal(false);
@@ -154,8 +156,22 @@ export class HistoryStore {
     this.newRequest();
     this.persist();
   }
+  useAccount(email: string): void {
+    const key = KEY + ':' + email;
+    if (this.key === key) return;
+    this.key = key;
+    this.storage.removeItem(KEY);
+    this.entries.set(restored(readJson(this.storage, key)));
+    this.newRequest();
+  }
+  forget(): void {
+    this.key = null;
+    this.entries.set([]);
+    this.newRequest();
+  }
   private persist(): void {
-    const result = persistHistory(this.storage, this.entries());
+    if (!this.key) return;
+    const result = persistHistory(this.storage, this.key, this.entries());
     this.storageWarning.set(result.limited);
   }
 }
