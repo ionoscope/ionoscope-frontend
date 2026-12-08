@@ -78,7 +78,10 @@ import { IconComponent } from './icon.component';
         <p class="muted small" role="status">{{ unavailableMessage }}</p>
       } @else {
         <p class="muted small" role="status">
-          @if (status.configured && status.provider) {
+          @if (status.configured && status.provider && !status.readable) {
+            Сохранённый ключ {{ providerNames[status.provider] }} · …{{ status.last4 }} больше не
+            читается сервером. Сохраните его заново или удалите.
+          } @else if (status.configured && status.provider) {
             Сохранён ключ {{ providerNames[status.provider] }} · …{{ status.last4 }}
           } @else {
             Используется ключ сервера
@@ -174,7 +177,7 @@ export class PreferencesDialogComponent {
     if (this.keyBusy() || (provider !== 'deepseek' && provider !== 'polza')) return;
     const key = input.value.trim();
     if (!LLM_KEY_PATTERN.test(key)) {
-      this.keyError.set('Введите от 5 до 512 символов латиницы, цифр или знаков без пробелов');
+      this.keyError.set('Введите от 20 до 512 символов латиницы, цифр или знаков без пробелов');
       return;
     }
     input.value = '';

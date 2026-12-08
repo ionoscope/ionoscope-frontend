@@ -12,8 +12,14 @@ import { PreferencesDialogComponent } from './preferences-dialog.component';
 TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
 
 const url = environment.apiUrl + '/me/llm-key';
-const empty = { available: true, configured: false, provider: null, last4: null };
-const configured = { available: true, configured: true, provider: 'deepseek', last4: 'abcd' };
+const empty = { available: true, configured: false, provider: null, last4: null, readable: true };
+const configured = {
+  available: true,
+  configured: true,
+  provider: 'deepseek',
+  last4: 'abcd',
+  readable: true,
+};
 let confirmation: Subject<boolean>;
 
 beforeEach(() => {
@@ -49,6 +55,18 @@ it('clears the password input after saving and displays the masked key', async (
     '',
     expect.stringContaining('Сохранён ключ DeepSeek · …abcd'),
   ]);
+});
+
+it('asks to save an unreadable key again', async () => {
+  const fixture = TestBed.createComponent(PreferencesDialogComponent);
+  TestBed.inject(HttpTestingController)
+    .expectOne({ method: 'GET', url })
+    .flush({ ...configured, readable: false });
+  await fixture.whenStable();
+  expect(
+    (fixture.nativeElement as HTMLElement).textContent,
+    'an unreadable key was not flagged for saving again',
+  ).toContain('Сохранённый ключ DeepSeek · …abcd больше не читается сервером');
 });
 
 it('shows a note when personal keys are unavailable', async () => {

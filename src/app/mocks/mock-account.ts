@@ -245,6 +245,7 @@ function mockLlmKey({ method, body }: HttpRequest<unknown>, email: string): Http
     configured: true,
     provider,
     last4: apiKey.slice(-4),
+    readable: true,
   };
   SESSION_STORAGE.setItem(storageKey, JSON.stringify(status));
   return new HttpResponse({ body: status });

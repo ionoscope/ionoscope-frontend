@@ -41,9 +41,15 @@ describe('mock account API', () => {
   it('returns only the status of a saved personal key', async () => {
     await firstValueFrom(client.post(api + '/auth/login', MOCK_ACCOUNT));
     const url = api + '/me/llm-key';
-    const status = { available: true, configured: true, provider: 'polza', last4: 'abcd' };
+    const status = {
+      available: true,
+      configured: true,
+      provider: 'polza',
+      last4: 'abcd',
+      readable: true,
+    };
     const saved = await firstValueFrom(
-      client.put(url, { provider: 'polza', api_key: 'demo-secret-abcd' }),
+      client.put(url, { provider: 'polza', api_key: 'demo-personal-secret-abcd' }),
     );
     expect([saved, await firstValueFrom(client.get(url))]).toEqual([status, status]);
   });
@@ -51,11 +57,13 @@ describe('mock account API', () => {
   it('deletes a personal key and shows the default status', async () => {
     await firstValueFrom(client.post(api + '/auth/login', MOCK_ACCOUNT));
     const url = api + '/me/llm-key';
-    await firstValueFrom(client.put(url, { provider: 'deepseek', api_key: 'demo-secret-abcd' }));
+    await firstValueFrom(
+      client.put(url, { provider: 'deepseek', api_key: 'demo-personal-secret-abcd' }),
+    );
     const deleted = await firstValueFrom(client.delete(url, { observe: 'response' }));
     expect([deleted.status, await firstValueFrom(client.get(url))]).toEqual([
       204,
-      { available: true, configured: false, provider: null, last4: null },
+      { available: true, configured: false, provider: null, last4: null, readable: true },
     ]);
   });
 

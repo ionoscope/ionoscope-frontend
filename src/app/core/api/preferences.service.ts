@@ -32,6 +32,7 @@ export interface LlmKeyStatus {
   configured: boolean;
   provider: LlmProvider | null;
   last4: string | null;
+  readable: boolean;
 }
 
 export const EMPTY_LLM_KEY_STATUS: LlmKeyStatus = {
@@ -39,8 +40,9 @@ export const EMPTY_LLM_KEY_STATUS: LlmKeyStatus = {
   configured: false,
   provider: null,
   last4: null,
+  readable: true,
 };
-export const LLM_KEY_PATTERN = /^[!-~]{5,512}$/;
+export const LLM_KEY_PATTERN = /^[!-~]{20,512}$/;
 
 @Injectable({ providedIn: 'root' })
 export class PreferencesService {
