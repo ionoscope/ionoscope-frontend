@@ -116,6 +116,7 @@ export class SidebarComponent {
   readonly session = inject(SessionService);
   readonly closePanel = output<void>();
   readonly navigated = output<void>();
+  readonly newRequested = output<void>();
   readonly clearRequested = output<void>();
   readonly archiveRequested = output<void>();
   readonly settingsRequested = output<void>();
@@ -154,6 +155,7 @@ export class SidebarComponent {
   newRequest(): void {
     this.history.newRequest();
     this.navigated.emit();
+    this.newRequested.emit();
   }
   open(id: string): void {
     this.history.open(id);
