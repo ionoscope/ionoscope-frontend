@@ -59,6 +59,14 @@ function localDateTime(value: string | null): string {
       h2 {
         font-size: 1.0625rem;
       }
+      input[aria-invalid='true'] {
+        border-color: var(--danger);
+      }
+      .field-error {
+        flex-basis: 100%;
+        color: var(--danger);
+        font-size: 0.8125rem;
+      }
       label {
         display: flex;
         flex-wrap: wrap;
@@ -138,6 +146,7 @@ export class RoleProfileComponent implements OnChanges, OnInit {
     this.sessionLocal = `${this.sessionDate() || today}T${time}`;
   }
   readonly profileError = signal(false);
+  readonly channelsError = signal(false);
   ngOnInit(): void {
     void this.loadPreferences();
   }
@@ -148,6 +157,7 @@ export class RoleProfileComponent implements OnChanges, OnInit {
   private fillProfile(value: Partial<TaskProfile>): void {
     const profile = { ...emptyTaskProfile(), ...structuredClone(value) };
     this.profileError.set(false);
+    this.channelsError.set(false);
     this.receiverName.set('');
     Object.assign(this.draft, profile);
     this.channels = profile.allowed_channels_mhz.join('; ');
@@ -285,10 +295,9 @@ export class RoleProfileComponent implements OnChanges, OnInit {
           .filter(Boolean)
           .map((v) => Number(v.replace(',', '.')))
       : [];
-    if (channels.length > 100 || channels.some((v) => !Number.isFinite(v) || v < 1.6 || v > 30)) {
-      this.profileError.set(true);
-      return null;
-    }
+    this.channelsError.set(
+      channels.length > 100 || channels.some((v) => !Number.isFinite(v) || v < 1.6 || v > 30),
+    );
     const numeric: [number | null, number, number, boolean][] = [
       [this.draft.base_length_km, 0, 20040, false],
       [this.draft.required_accuracy_m, Number.MIN_VALUE, 10000, false],
@@ -298,20 +307,17 @@ export class RoleProfileComponent implements OnChanges, OnInit {
     for (const field of [...coordinateFields, ...pathFields, ...digitalFields]) {
       numeric.push([this.draft[field.key], field.min, field.max, field.step === '1']);
     }
-    if (
+    this.profileError.set(
       (this.draft.latitude == null) !== (this.draft.longitude == null) ||
-      (this.draft.rx_latitude == null) !== (this.draft.rx_longitude == null) ||
-      numeric.some(
-        ([v, min, max, integer]) =>
-          v != null &&
-          (!Number.isFinite(v) || v < min || v > max || (integer && !Number.isInteger(v))),
-      ) ||
-      (this.sessionLocal && !Number.isFinite(Date.parse(this.sessionLocal)))
-    ) {
-      this.profileError.set(true);
-      return null;
-    }
-    this.profileError.set(false);
+        (this.draft.rx_latitude == null) !== (this.draft.rx_longitude == null) ||
+        numeric.some(
+          ([v, min, max, integer]) =>
+            v != null &&
+            (!Number.isFinite(v) || v < min || v > max || (integer && !Number.isInteger(v))),
+        ) ||
+        (!!this.sessionLocal && !Number.isFinite(Date.parse(this.sessionLocal))),
+    );
+    if (this.channelsError() || this.profileError()) return null;
     return {
       ...this.draft,
       allowed_channels_mhz: channels,

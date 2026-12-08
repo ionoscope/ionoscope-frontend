@@ -91,6 +91,22 @@ describe('role profile editor', () => {
     expect(component.readProfile()).toEqual(emptyTaskProfile());
   });
 
+  it('marks the channels field when a range is typed instead of channels', () => {
+    const component = editor();
+    component.channels = `${Math.ceil(Math.random() * 5) + 1}-${Math.ceil(Math.random() * 9) + 10}`;
+    component.readProfile();
+    expect(component.channelsError(), 'a channel range was not flagged on the channels field').toBe(
+      true,
+    );
+  });
+
+  it('does not blame the channels field when only coordinates are incomplete', () => {
+    const component = editor({ ...emptyTaskProfile(), latitude: Math.random() * 80 });
+    component.channels = '3.5; 7.1';
+    component.readProfile();
+    expect(component.channelsError(), 'valid channels were flagged as invalid').toBe(false);
+  });
+
   it('replaces every profile field when applying a preset', () => {
     const component = editor({ ...emptyTaskProfile(), power_w: 500, route: 'Старый маршрут' });
     const profile: TaskProfile = {
