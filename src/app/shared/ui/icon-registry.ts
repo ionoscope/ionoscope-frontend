@@ -6,6 +6,17 @@ export interface IconGeometry {
   polylines: Record<string, string>[];
 }
 export const ICONS: Record<string, IconGeometry> = {
+  users: {
+    paths: [
+      'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2',
+      'M22 21v-2a4 4 0 0 0-3-3.87',
+      'M16 3.13a4 4 0 0 1 0 7.75',
+    ],
+    circles: [{ cx: '9', cy: '7', r: '4' }],
+    rects: [],
+    lines: [],
+    polylines: [],
+  },
   clock: {
     paths: ['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2'],
     circles: [],
