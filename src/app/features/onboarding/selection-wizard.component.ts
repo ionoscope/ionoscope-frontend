@@ -123,7 +123,7 @@ export class SelectionWizardComponent {
     const role = this.role();
     if (this.step() === 0 && role) {
       const profile = this.editor()?.readProfile();
-      if (!profile) return;
+      if (!profile) return this.editor()?.reveal();
       this.drafts[role] = profile;
     }
     if (this.singleField()) {
