@@ -17,19 +17,23 @@ try {
   // Another spec in the same worker already initialised the environment.
 }
 
-function sidebar(admin: boolean): HTMLElement {
+function mount(admin: boolean) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       { provide: SessionService, useValue: { isAdmin: signal(admin) } },
-      { provide: HistoryStore, useValue: { entries: signal([]) } },
+      { provide: HistoryStore, useValue: { entries: signal([]), newRequest: () => undefined } },
       { provide: NotificationStore, useValue: {} },
       { provide: Dialog, useValue: {} },
     ],
   });
   const fixture = TestBed.createComponent(SidebarComponent);
   fixture.detectChanges();
-  return fixture.nativeElement as HTMLElement;
+  return fixture;
+}
+
+function sidebar(admin: boolean): HTMLElement {
+  return mount(admin).nativeElement as HTMLElement;
 }
 
 describe('sidebar navigation', () => {
@@ -40,6 +44,16 @@ describe('sidebar navigation', () => {
       sidebar(true).querySelector('a[href="/admin/users"]')?.textContent?.trim(),
       'an admin did not see the user management entry',
     ).toBe('Пользователи');
+  });
+
+  it('asks to set up a new request when «Новый запрос» is clicked', () => {
+    const fixture = mount(Math.random() < 0.5);
+    let requested = 0;
+    fixture.componentInstance.newRequested.subscribe(() => requested++);
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('.new-request')
+      ?.click();
+    expect(requested, '«Новый запрос» did not ask to set up a new request').toBe(1);
   });
 
   it('does not show user management to other users', () => {
