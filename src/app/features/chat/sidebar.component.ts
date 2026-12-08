@@ -7,9 +7,11 @@ import { HistoryEntry } from '../../state/history.store';
 import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import { HistoryStore } from '../../state/history.store';
 import { IconComponent } from '../../shared/ui/icon.component';
+import { RouterLink } from '@angular/router';
+import { SessionService } from '../../core/auth/session.service';
 @Component({
   selector: 'app-sidebar',
-  imports: [IconComponent, ActionMenuComponent],
+  imports: [IconComponent, ActionMenuComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="sidebar-top">
       <a class="brand" href="/chat">IonoScope</a
@@ -21,6 +23,11 @@ import { IconComponent } from '../../shared/ui/icon.component';
     <button class="archive-nav" (click)="archiveRequested.emit()">
       <app-icon name="clock" />Архив прогнозов
     </button>
+    @if (session.isAdmin()) {
+      <a class="archive-nav admin-nav" routerLink="/admin/users" (click)="navigated.emit()"
+        ><app-icon name="users" />Пользователи</a
+      >
+    }
     <div class="sidebar-history-heading">
       <span>История запросов</span><span class="sidebar-count">{{ history.entries().length }}</span>
     </div>
@@ -106,6 +113,7 @@ export class SidebarComponent {
     }
   }
   readonly history = inject(HistoryStore);
+  readonly session = inject(SessionService);
   readonly closePanel = output<void>();
   readonly navigated = output<void>();
   readonly clearRequested = output<void>();
