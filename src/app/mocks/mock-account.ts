@@ -1,7 +1,14 @@
 import { HttpErrorResponse, HttpRequest, HttpResponse } from '@angular/common/http';
 import { AdminUser } from '../core/api/admin-users.service';
 import { isRole, record } from '../core/api/guards';
-import { PreferencesDefaults, Preset, SavedPlace } from '../core/api/preferences.service';
+import {
+  EMPTY_LLM_KEY_STATUS,
+  LLM_KEY_PATTERN,
+  LlmKeyStatus,
+  PreferencesDefaults,
+  Preset,
+  SavedPlace,
+} from '../core/api/preferences.service';
 import { readJson, SESSION_STORAGE } from '../state/storage';
 import {
   MOCK_ACCOUNT,
@@ -63,6 +70,7 @@ export async function mockAccount(
 
   if (path === '/admin/users' || path.startsWith('/admin/users/'))
     return adminUsers(request, path, users, current);
+  if (path === '/me/llm-key') return mockLlmKey(request, email);
   if (!path.startsWith('/me/')) return null;
   return mockPreferences(request, path, email);
 }
@@ -211,6 +219,36 @@ function issueInvite(users: MockUser[], user: MockUser, status: number): HttpRes
     status,
     body: { email: user.email, invite_url: `${location.origin}/invite/${token}` },
   });
+}
+
+function mockLlmKey({ method, body }: HttpRequest<unknown>, email: string): HttpResponse<unknown> {
+  const storageKey = key + 'llm-key.' + email;
+  if (method === 'GET') {
+    const status = readJson(SESSION_STORAGE, storageKey) as LlmKeyStatus | null;
+    return new HttpResponse({ body: status ?? EMPTY_LLM_KEY_STATUS });
+  }
+  if (method === 'DELETE') {
+    SESSION_STORAGE.removeItem(storageKey);
+    return new HttpResponse({ status: 204 });
+  }
+  if (method !== 'PUT') return fail(404, 'not_found');
+  if (!record(body)) return fail(422, 'invalid_request');
+  const provider = body['provider'];
+  const input = body['api_key'];
+  if ((provider !== 'deepseek' && provider !== 'polza') || typeof input !== 'string') {
+    return fail(422, 'invalid_request');
+  }
+  const apiKey = input.trim();
+  if (!LLM_KEY_PATTERN.test(apiKey)) return fail(422, 'invalid_request');
+  const status: LlmKeyStatus = {
+    available: true,
+    configured: true,
+    provider,
+    last4: apiKey.slice(-4),
+    readable: true,
+  };
+  SESSION_STORAGE.setItem(storageKey, JSON.stringify(status));
+  return new HttpResponse({ body: status });
 }
 
 function mockPreferences(

@@ -117,6 +117,8 @@ export type ApiErrorCode =
   | 'insufficient_observations'
   | 'forecast_expired'
   | 'explanation_unavailable'
+  | 'personal_keys_unavailable'
+  | 'personal_llm_key_rejected'
   | 'upstream_error'
   | 'upstream_timeout'
   | 'station_inactive'

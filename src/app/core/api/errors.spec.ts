@@ -27,3 +27,10 @@ describe('API errors', () => {
   it('makes expired forecasts retryable', () =>
     expect(appError({ detail: { code: 'forecast_expired' } }).retryable).toBe(true));
 });
+
+it('directs users with a rejected personal key to settings', () => {
+  expect(appError({ detail: { code: 'personal_llm_key_rejected' } })).toMatchObject({
+    message: 'Провайдер отклонил ваш личный ключ, проверьте его в «Настройках»',
+    retryable: false,
+  });
+});
