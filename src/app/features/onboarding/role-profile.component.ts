@@ -28,6 +28,29 @@ import { Point, PointPickerComponent } from './point-picker.component';
 
 type PointTarget = 'main' | 'receiver';
 
+const extraFields = [
+  { key: 'base_length_km', label: 'Длина базы, км', min: 0, max: 20040, step: 'any' },
+  { key: 'required_accuracy_m', label: 'Требуемая точность, м', min: 0, max: 10000, step: 'any' },
+  { key: 'receiver_frequencies', label: 'Число частот приёмника', min: 1, max: 5, step: '1' },
+  { key: 'satellites', label: 'Число спутников', min: 0, max: 200, step: '1' },
+] as const;
+
+const fieldLabels: Record<string, string> = {
+  allowed_channels_mhz: 'Разрешённые каналы, МГц',
+  session_time: 'Время задачи',
+  ...Object.fromEntries(
+    [...coordinateFields, ...pathFields, ...digitalFields, ...extraFields].map((field) => [
+      field.key,
+      field.label,
+    ]),
+  ),
+};
+
+function range(min: number, max: number, integer: boolean): string {
+  const text = `Допустимо от ${min.toLocaleString('ru-RU')} до ${max.toLocaleString('ru-RU')}`;
+  return integer ? text + ', целое число' : text;
+}
+
 function localDateTime(value: string | null): string {
   if (!value) return '';
   const time = new Date(value);
@@ -108,6 +131,7 @@ export class RoleProfileComponent implements OnChanges, OnInit {
   readonly coordinateFields = coordinateFields;
   readonly pathFields = pathFields;
   readonly digitalFields = digitalFields;
+  readonly extraFields = extraFields;
   readonly draft = emptyTaskProfile();
   readonly places = signal<SavedPlace[]>([]);
   private readonly presets = signal<Preset[]>([]);
@@ -145,8 +169,11 @@ export class RoleProfileComponent implements OnChanges, OnInit {
       .slice(0, 10);
     this.sessionLocal = `${this.sessionDate() || today}T${time}`;
   }
-  readonly profileError = signal(false);
-  readonly channelsError = signal(false);
+  readonly fieldErrors = signal<Record<string, string>>({});
+  readonly channelsError = computed(() => 'allowed_channels_mhz' in this.fieldErrors());
+  readonly invalidLabels = computed(() =>
+    Object.keys(this.fieldErrors()).map((key) => fieldLabels[key] ?? key),
+  );
   ngOnInit(): void {
     void this.loadPreferences();
   }
@@ -156,8 +183,7 @@ export class RoleProfileComponent implements OnChanges, OnInit {
   }
   private fillProfile(value: Partial<TaskProfile>): void {
     const profile = { ...emptyTaskProfile(), ...structuredClone(value) };
-    this.profileError.set(false);
-    this.channelsError.set(false);
+    this.fieldErrors.set({});
     this.receiverName.set('');
     Object.assign(this.draft, profile);
     this.channels = profile.allowed_channels_mhz.join('; ');
@@ -228,7 +254,7 @@ export class RoleProfileComponent implements OnChanges, OnInit {
   }
   async savePreset(): Promise<void> {
     const profile = this.readProfile();
-    if (!profile) return;
+    if (!profile) return this.reveal();
     const role = this.role();
     const name = await this.askName({ title: 'Сохранить набор параметров' });
     if (!name) return;
@@ -288,6 +314,20 @@ export class RoleProfileComponent implements OnChanges, OnInit {
       this.mutationBusy.set(false);
     }
   }
+  forget(key: string): void {
+    if (!(key in this.fieldErrors())) return;
+    this.fieldErrors.update((errors) =>
+      Object.fromEntries(Object.entries(errors).filter(([name]) => name !== key)),
+    );
+  }
+  reveal(): void {
+    requestAnimationFrame(() => {
+      const field = document.querySelector<HTMLElement>('app-role-profile [aria-invalid="true"]');
+      field?.closest('details')?.setAttribute('open', '');
+      field?.scrollIntoView({ block: 'center' });
+      field?.focus({ preventScroll: true });
+    });
+  }
   readProfile(): TaskProfile | null {
     const channels = this.channels.trim()
       ? this.channels
@@ -295,29 +335,39 @@ export class RoleProfileComponent implements OnChanges, OnInit {
           .filter(Boolean)
           .map((v) => Number(v.replace(',', '.')))
       : [];
-    this.channelsError.set(
-      channels.length > 100 || channels.some((v) => !Number.isFinite(v) || v < 1.6 || v > 30),
-    );
-    const numeric: [number | null, number, number, boolean][] = [
-      [this.draft.base_length_km, 0, 20040, false],
-      [this.draft.required_accuracy_m, Number.MIN_VALUE, 10000, false],
-      [this.draft.receiver_frequencies, 1, 5, true],
-      [this.draft.satellites, 0, 200, true],
-    ];
-    for (const field of [...coordinateFields, ...pathFields, ...digitalFields]) {
-      numeric.push([this.draft[field.key], field.min, field.max, field.step === '1']);
+    const errors: Record<string, string> = {};
+    if (channels.length > 100 || channels.some((v) => !Number.isFinite(v) || v < 1.6 || v > 30))
+      errors['allowed_channels_mhz'] =
+        'Укажите отдельные частоты от 1,6 до 30 МГц через точку с запятой, например 3,5; 7,1. Диапазоны вроде 2-7 не поддерживаются.';
+    for (const field of [...coordinateFields, ...pathFields, ...digitalFields, ...extraFields]) {
+      const value = this.draft[field.key];
+      const integer = field.step === '1';
+      const positive = field.key === 'required_accuracy_m';
+      if (
+        value != null &&
+        (!Number.isFinite(value) ||
+          value < field.min ||
+          (positive && value <= 0) ||
+          value > field.max ||
+          (integer && !Number.isInteger(value)))
+      )
+        errors[field.key] = positive
+          ? `Больше 0 и не более ${field.max.toLocaleString('ru-RU')}`
+          : range(field.min, field.max, integer);
     }
-    this.profileError.set(
-      (this.draft.latitude == null) !== (this.draft.longitude == null) ||
-        (this.draft.rx_latitude == null) !== (this.draft.rx_longitude == null) ||
-        numeric.some(
-          ([v, min, max, integer]) =>
-            v != null &&
-            (!Number.isFinite(v) || v < min || v > max || (integer && !Number.isInteger(v))),
-        ) ||
-        (!!this.sessionLocal && !Number.isFinite(Date.parse(this.sessionLocal))),
-    );
-    if (this.channelsError() || this.profileError()) return null;
+    for (const [first, second] of [
+      ['latitude', 'longitude'],
+      ['rx_latitude', 'rx_longitude'],
+    ] as const) {
+      if (this.draft[first] == null && this.draft[second] != null)
+        errors[first] = 'Укажите обе координаты точки';
+      if (this.draft[second] == null && this.draft[first] != null)
+        errors[second] = 'Укажите обе координаты точки';
+    }
+    if (this.sessionLocal && !Number.isFinite(Date.parse(this.sessionLocal)))
+      errors['session_time'] = 'Укажите дату и время задачи заново';
+    this.fieldErrors.set(errors);
+    if (Object.keys(errors).length) return null;
     return {
       ...this.draft,
       allowed_channels_mhz: channels,

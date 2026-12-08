@@ -107,6 +107,46 @@ describe('role profile editor', () => {
     expect(component.channelsError(), 'valid channels were flagged as invalid').toBe(false);
   });
 
+  it('explains the allowed range under an out-of-range receiver bandwidth', () => {
+    const component = editor({
+      ...emptyTaskProfile(),
+      bandwidth_hz: 1_000_001 + Math.floor(Math.random() * 9_000_000),
+    });
+    component.readProfile();
+    expect(
+      component.fieldErrors()['bandwidth_hz'],
+      'an out-of-range bandwidth did not explain its allowed range',
+    ).toMatch(/^Допустимо от 1 до 1\s000\s000$/);
+  });
+
+  it('asks for the missing receiver longitude when only the latitude is set', () => {
+    const component = editor({ ...emptyTaskProfile(), rx_latitude: Math.random() * 80 });
+    component.readProfile();
+    expect(
+      component.fieldErrors()['rx_longitude'],
+      'a lone receiver latitude did not flag the missing longitude',
+    ).toBe('Укажите обе координаты точки');
+  });
+
+  it('does not flag any field in a valid profile', () => {
+    const component = editor({
+      ...emptyTaskProfile(),
+      bandwidth_hz: 1 + Math.floor(Math.random() * 999_999),
+      latitude: Math.random() * 80,
+      longitude: Math.random() * 170,
+    });
+    component.readProfile();
+    expect(component.fieldErrors(), 'a valid profile was flagged as invalid').toEqual({});
+  });
+
+  it('names the wrong fields in the error summary', () => {
+    const component = editor({ ...emptyTaskProfile(), power_w: -1 - Math.random() * 100 });
+    component.readProfile();
+    expect(component.invalidLabels(), 'the summary did not name the wrong field').toEqual([
+      'Мощность передатчика, Вт',
+    ]);
+  });
+
   it('replaces every profile field when applying a preset', () => {
     const component = editor({ ...emptyTaskProfile(), power_w: 500, route: 'Старый маршрут' });
     const profile: TaskProfile = {
