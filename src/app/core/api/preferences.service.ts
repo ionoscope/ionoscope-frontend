@@ -25,10 +25,41 @@ export interface PreferencesDefaults {
   stations: string[];
 }
 
+export type LlmProvider = 'deepseek' | 'polza';
+
+export interface LlmKeyStatus {
+  available: boolean;
+  configured: boolean;
+  provider: LlmProvider | null;
+  last4: string | null;
+}
+
+export const EMPTY_LLM_KEY_STATUS: LlmKeyStatus = {
+  available: true,
+  configured: false,
+  provider: null,
+  last4: null,
+};
+export const LLM_KEY_PATTERN = /^[!-~]{5,512}$/;
+
 @Injectable({ providedIn: 'root' })
 export class PreferencesService {
   private readonly http = inject(HttpClient);
   private readonly url = environment.apiUrl + '/me';
+
+  llmKey(): Promise<LlmKeyStatus> {
+    return firstValueFrom(this.http.get<LlmKeyStatus>(this.url + '/llm-key'));
+  }
+
+  saveLlmKey(provider: LlmProvider, apiKey: string): Promise<LlmKeyStatus> {
+    return firstValueFrom(
+      this.http.put<LlmKeyStatus>(this.url + '/llm-key', { provider, api_key: apiKey }),
+    );
+  }
+
+  deleteLlmKey(): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(this.url + '/llm-key'));
+  }
 
   places(): Promise<SavedPlace[]> {
     return firstValueFrom(this.http.get<SavedPlace[]>(this.url + '/places'));

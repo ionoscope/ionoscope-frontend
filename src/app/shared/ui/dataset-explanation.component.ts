@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { appError } from '../../core/api/errors';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { TaskContextStore } from '../../state/task-context.store';
 import { MonitoringPanel, SpaceWeather, PathCalculation } from './monitoring-panel.component';
@@ -224,8 +225,8 @@ interface Explanation {
         }
       </div>
     }
-    @if (error()) {
-      <p role="status">Объяснение временно недоступно. График остаётся доступен.</p>
+    @if (error(); as message) {
+      <p role="status">{{ message }}</p>
     }
     <button class="text-button" [disabled]="loading()" (click)="refresh()">
       Повторить объяснение
@@ -241,7 +242,7 @@ export class DatasetExplanationComponent {
   readonly title = input('Объяснение данных');
   readonly result = signal<Explanation | null>(null);
   readonly loading = signal(false);
-  readonly error = signal(false);
+  readonly error = signal('');
   readonly expanded = signal(false);
   previewMeaning(text: string): string {
     const end = text.lastIndexOf(' ', 320);
@@ -265,7 +266,7 @@ export class DatasetExplanationComponent {
     this.retry();
     this.result.set(null);
     this.expanded.set(false);
-    this.error.set(false);
+    this.error.set('');
     this.loading.set(true);
     const request = this.http
       .post<Explanation>(`${environment.apiUrl}/explain/dataset`, payload)
@@ -274,8 +275,16 @@ export class DatasetExplanationComponent {
           this.result.set(value);
           this.loading.set(false);
         },
-        error: () => {
-          this.error.set(true);
+        error: (error: unknown) => {
+          const failure = appError(error);
+          const personalKeyError =
+            failure.code === 'personal_llm_key_rejected' ||
+            failure.code === 'personal_keys_unavailable';
+          this.error.set(
+            personalKeyError
+              ? failure.message
+              : 'Объяснение временно недоступно. График остаётся доступен.',
+          );
           this.loading.set(false);
         },
       });

@@ -17,6 +17,8 @@ const messages: Record<string, string> = {
   forecast_unavailable: 'Прогноз сейчас недоступен. Попробуйте позже.',
   insufficient_observations: 'Недостаточно свежих наблюдений на станции для прогноза.',
   forecast_expired: 'Прогноз устарел. Запросите новый.',
+  personal_keys_unavailable: 'Личные ключи языковой модели сейчас недоступны',
+  personal_llm_key_rejected: 'Провайдер отклонил ваш личный ключ, проверьте его в «Настройках»',
   explanation_unavailable: 'Не удалось получить объяснение.',
   station_inactive:
     'Для нового прогноза нет свежих измерений. Доступные наблюдения и архив можно просмотреть.',
@@ -41,6 +43,7 @@ export function fromCode(code: string): AppError {
     code,
     message: messages[code] ?? 'Сервис временно недоступен. Повторите попытку.',
     retryable: ![
+      'personal_llm_key_rejected',
       'invalid_station',
       'station_not_found',
       'parameter_unavailable',

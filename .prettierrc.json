@@ -1,5 +1,6 @@
 {
   "singleQuote": true,
+  "endOfLine": "auto",
   "printWidth": 100,
   "trailingComma": "all",
   "overrides": [{ "files": "*.html", "options": { "parser": "angular" } }]
