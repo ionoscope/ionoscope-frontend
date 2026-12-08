@@ -68,8 +68,19 @@
     >
     <label
       >Разрешённые каналы, МГц
-      <input [(ngModel)]="channels" placeholder="3.5; 7.1 — через точку с запятой"
-    /></label>
+      <input
+        [(ngModel)]="channels"
+        placeholder="3.5; 7.1 — через точку с запятой"
+        [attr.aria-invalid]="channelsError() || null"
+        [attr.aria-describedby]="channelsError() ? 'channels-error' : null"
+      />
+      @if (channelsError()) {
+        <span id="channels-error" class="field-error" role="alert">
+          Укажите отдельные частоты от 1,6 до 30 МГц через точку с запятой, например 3,5; 7,1.
+          Диапазоны вроде 2-7 не поддерживаются.
+        </span>
+      }
+    </label>
     @if (draft.communication_mode === 'long_distance') {
       <fieldset>
         <legend>Параметры месячного расчёта P.533</legend>
@@ -232,9 +243,6 @@
     <p class="notice error" role="alert">{{ mutationError() }}</p>
   }
   @if (profileError()) {
-    <p role="status">
-      Проверьте диапазоны чисел и укажите обе координаты каждой точки. Каналы задаются в МГц от 1,6
-      до 30 через точку с запятой.
-    </p>
+    <p role="status">Проверьте диапазоны чисел и укажите обе координаты каждой точки.</p>
   }
 </section>
