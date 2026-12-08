@@ -25,8 +25,8 @@ import { AuthLayoutComponent } from './auth-layout.component';
               (input)="password.set(field.value)"
               required
             />
+            <span id="invite-password-hint" class="small">Не менее 12 символов</span>
           </label>
-          <p id="invite-password-hint" class="muted">Не менее 12 символов</p>
           <button class="primary-button" type="submit" [disabled]="busy() || !validPassword()">
             Установить пароль и войти
           </button>
