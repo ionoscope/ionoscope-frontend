@@ -23,6 +23,7 @@ import { SessionService } from '../../core/auth/session.service';
     <button class="archive-nav" (click)="archiveRequested.emit()">
       <app-icon name="clock" />Архив прогнозов
     </button>
+    <a class="archive-nav" routerLink="/account" (click)="navigated.emit()">Сменить пароль</a>
     @if (session.isAdmin()) {
       <a class="archive-nav admin-nav" routerLink="/admin/users" (click)="navigated.emit()"
         ><app-icon name="users" />Пользователи</a

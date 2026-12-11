@@ -36,6 +36,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/chat/chat.component').then((m) => m.ChatComponent),
       },
       {
+        path: 'account',
+        loadComponent: () =>
+          import('./features/auth/account.component').then((m) => m.AccountComponent),
+      },
+      {
         path: 'admin/users',
         canActivate: [requireAdmin],
         loadComponent: () =>

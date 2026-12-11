@@ -77,6 +77,12 @@ export class SessionService {
     await this.router.navigateByUrl('/', { replaceUrl: true });
   }
 
+  async changePassword(current_password: string, new_password: string): Promise<void> {
+    await firstValueFrom(
+      this.http.post<void>(this.url + '/password', { current_password, new_password }),
+    );
+  }
+
   async logout(): Promise<void> {
     await firstValueFrom(this.http.post<void>(this.url + '/logout', null)).catch(() => undefined);
     this.expire();

@@ -1,3 +1,4 @@
+import { ChangePasswordComponent } from '../auth/change-password.component';
 import { Dialog } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
@@ -26,7 +27,7 @@ const protectedAdmin =
 
 @Component({
   selector: 'app-users',
-  imports: [RouterLink, ThemeToggleComponent],
+  imports: [RouterLink, ThemeToggleComponent, ChangePasswordComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="onboarding users-page" id="main-content">
@@ -35,6 +36,9 @@ const protectedAdmin =
         <app-theme-toggle />
       </header>
       <h1>Пользователи</h1>
+      @if (!isSelfInvite()) {
+        <section class="users-panel"><app-change-password /></section>
+      }
 
       <section class="users-panel" aria-labelledby="invite-heading">
         @if (isSelfInvite()) {

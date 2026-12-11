@@ -10,6 +10,7 @@ import { appError } from '../../core/api/errors';
   template: `
     @if (session.user(); as user) {
       <span class="muted">{{ user.email }}</span>
+      <a class="text-button" routerLink="/account">Сменить пароль</a>
       @if (session.isAdmin()) {
         <nav aria-label="Администрирование">
           <a class="text-button" routerLink="/admin/users">Пользователи</a>

@@ -68,7 +68,7 @@ describe('admin users page', () => {
   }
 
   function submitInvite(address: string, admin: boolean) {
-    const form = page.querySelector('form');
+    const form = page.querySelector('section[aria-labelledby=invite-heading] form');
     const field = form?.querySelector<HTMLInputElement>('input[type=email]');
     const role = form?.querySelector<HTMLInputElement>('input[type=checkbox]');
     if (!form || !field || !role) throw Error('Expected an invite form');
