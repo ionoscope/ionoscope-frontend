@@ -31,22 +31,18 @@ import { AccountControlsComponent } from '../auth/account-controls.component';
     }
   `,
   template: `<main class="onboarding" id="main-content">
-    <header>
-      <div class="onboarding-header">
-        <a class="brand" href="/" aria-label="IonoScope — главная"
-          ><span class="brand-mark"><app-icon name="wave" /></span>IonoScope<span class="brand-tag"
-            >ИОНОСФЕРА · ПРОГНОЗ</span
-          ></a
-        >
-        <div class="onboarding-actions">
-          <button class="text-button" (click)="openArchive()">
-            <app-icon name="clock" />Архив прогнозов</button
-          ><button class="icon-button" aria-label="Настройки оформления" (click)="settings()">
-            <app-icon name="settings" /></button
-          ><app-theme-toggle />
-        </div>
+    <header class="onboarding-header">
+      <a class="brand" href="/" aria-label="IonoScope — главная"
+        ><span class="brand-mark"><app-icon name="wave" /></span>IonoScope</a
+      >
+      <div class="onboarding-actions">
+        <app-account-controls />
+        <button class="text-button" (click)="openArchive()">
+          <app-icon name="clock" />Архив прогнозов</button
+        ><button class="icon-button" aria-label="Настройки оформления" (click)="settings()">
+          <app-icon name="settings" /></button
+        ><app-theme-toggle />
       </div>
-      <app-account-controls />
     </header>
     <app-selection-wizard
       [initial]="selection.value()"
