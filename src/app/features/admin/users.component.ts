@@ -81,7 +81,7 @@ const protectedAdmin =
               [hidden]="!guestFormOpen()"
               (submit)="$event.preventDefault(); inviteGuest(guestDeadlineValue())"
             >
-              <label class="ref-field-label">
+              <div class="ref-field-label">
                 Гостевой доступ до (местное время)
                 <app-date-picker
                   label="Окончание гостевого доступа"
@@ -91,7 +91,7 @@ const protectedAdmin =
                   (valueChange)="guestDate.set($event)"
                   (timeChange)="guestTime.set($event)"
                 />
-              </label>
+              </div>
               <button class="primary-button" type="submit" [disabled]="working()">
                 Создать гостевую ссылку
               </button>
