@@ -58,7 +58,12 @@ const protectedAdmin =
               <button class="primary-button" type="submit" [disabled]="working()">
                 Создать приглашение
               </button>
-              <button class="secondary-button" type="button" [disabled]="working()" (click)="inviteGuest()">
+              <button
+                class="secondary-button"
+                type="button"
+                [disabled]="working()"
+                (click)="inviteGuest()"
+              >
                 Создать гостевую ссылку на 1 час
               </button>
             </div>
@@ -78,7 +83,8 @@ const protectedAdmin =
               @if (isSelfInvite()) {
                 Ваш сеанс завершён. Скопируйте ссылку, чтобы установить новый пароль.
               } @else if (result.expires_at) {
-                Одноразовый вход без пароля. Доступ до {{ result.expires_at | date: 'dd.MM.yyyy HH:mm' }} по вашему времени.
+                Одноразовый вход без пароля. Доступ до
+                {{ result.expires_at | date: 'dd.MM.yyyy HH:mm' }} по вашему времени.
               } @else {
                 Передайте ссылку пользователю. Письмо не отправляется.
               }
@@ -401,12 +407,15 @@ export class UsersComponent {
     }
     this.invitation.set(invite);
     this.copyStatus.set('');
-    afterNextRender(() => {
-      const field = this.inviteLink()?.nativeElement;
-      if (!field) return;
-      field.focus();
-      field.setSelectionRange(0, 0);
-      field.scrollLeft = 0;
-    }, { injector: this.injector });
+    afterNextRender(
+      () => {
+        const field = this.inviteLink()?.nativeElement;
+        if (!field) return;
+        field.focus();
+        field.setSelectionRange(0, 0);
+        field.scrollLeft = 0;
+      },
+      { injector: this.injector },
+    );
   }
 }

@@ -87,7 +87,9 @@ export class SessionService {
   }
 
   async acceptGuestInvite(token: string): Promise<void> {
-    await firstValueFrom(this.http.post<Account>(this.url + '/invite/guest/' + encodeURIComponent(token), null));
+    await firstValueFrom(
+      this.http.post<Account>(this.url + '/invite/guest/' + encodeURIComponent(token), null),
+    );
     await this.router.navigateByUrl('/', { replaceUrl: true });
   }
 
