@@ -27,6 +27,8 @@ describe('admin users page', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', () => ({
       matches: false,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     }));
@@ -124,13 +126,12 @@ describe('admin users page', () => {
     fixture.detectChanges();
     expect(form?.hidden).toBe(false);
     http.expectNone(url + '/guest-invite');
-    const field = form?.querySelector<HTMLInputElement>('input[type=datetime-local]');
-    if (!field) throw Error('Expected the guest deadline field');
-
-    field.value = '2099-12-20T14:30';
+    fixture.componentInstance.guestDate.set('2099-12-20');
+    fixture.componentInstance.guestTime.set('14:30');
+    fixture.detectChanges();
     button('Создать гостевую ссылку').click();
     const invite = http.expectOne({ method: 'POST', url: url + '/guest-invite' });
-    const expiresAt = new Date(field.value).toISOString();
+    const expiresAt = new Date('2099-12-20T14:30').toISOString();
     expect(invite.request.body).toEqual({ expires_at: expiresAt });
     const guestUrl = 'https://ionoscope.example.test/invite/guest/test-token';
     invite.flush({ invite_url: guestUrl, expires_at: expiresAt });
