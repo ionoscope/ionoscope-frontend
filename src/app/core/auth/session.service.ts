@@ -15,6 +15,7 @@ interface Account {
 
 interface SessionAccount extends Account {
   is_admin: boolean;
+  guest_expires_at?: number;
 }
 
 export const SESSION_GUARD_REQUEST = new HttpContextToken(() => false);
@@ -31,6 +32,7 @@ export class SessionService {
   private readonly url = environment.apiUrl + '/auth';
   private readonly account = signal<SessionAccount | null>(null);
   private readonly accountDefaults = signal<PreferencesDefaults | null>(null);
+  private guestTimer?: ReturnType<typeof setTimeout>;
   readonly user = this.account.asReadonly();
   readonly isAdmin = computed(() => this.user()?.is_admin === true);
   readonly defaults = this.accountDefaults.asReadonly();
@@ -48,6 +50,13 @@ export class SessionService {
         this.history.useAccount(user.email);
       }
       this.account.set(user);
+      clearTimeout(this.guestTimer);
+      if (user.guest_expires_at) {
+        this.guestTimer = setTimeout(
+          () => this.unauthorized(true),
+          Math.max(0, user.guest_expires_at * 1000 - Date.now()),
+        );
+      }
       if (!this.defaults()) {
         const defaults = await this.preferences
           .defaults(context)
@@ -74,6 +83,11 @@ export class SessionService {
 
   async acceptInvite(token: string, password: string): Promise<void> {
     await firstValueFrom(this.http.post<Account>(this.inviteUrl(token), { password }));
+    await this.router.navigateByUrl('/', { replaceUrl: true });
+  }
+
+  async acceptGuestInvite(token: string): Promise<void> {
+    await firstValueFrom(this.http.post<Account>(this.url + '/invite/guest/' + encodeURIComponent(token), null));
     await this.router.navigateByUrl('/', { replaceUrl: true });
   }
 
@@ -109,6 +123,7 @@ export class SessionService {
   }
 
   private expire(): void {
+    clearTimeout(this.guestTimer);
     if (this.user()) this.dialog.closeAll();
     this.account.set(null);
     this.accountDefaults.set(null);

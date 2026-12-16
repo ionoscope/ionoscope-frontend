@@ -17,6 +17,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/login.component').then((m) => m.LoginComponent),
   },
   {
+    path: 'invite/guest/:token',
+    loadComponent: () => import('./features/auth/guest-invite.component').then((m) => m.GuestInviteComponent),
+  },
+  {
     path: 'invite/:token',
     loadComponent: () => import('./features/auth/invite.component').then((m) => m.InviteComponent),
   },

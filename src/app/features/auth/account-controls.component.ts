@@ -9,8 +9,12 @@ import { appError } from '../../core/api/errors';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (session.user(); as user) {
-      <span class="muted">{{ user.email }}</span>
-      <a class="text-button" routerLink="/account">Сменить пароль</a>
+      @if (user.guest_expires_at) {
+        <span class="muted">Гость</span>
+      } @else {
+        <span class="muted">{{ user.email }}</span>
+        <a class="text-button" routerLink="/account">Сменить пароль</a>
+      }
       @if (session.isAdmin()) {
         <nav aria-label="Администрирование">
           <a class="text-button" routerLink="/admin/users">Пользователи</a>

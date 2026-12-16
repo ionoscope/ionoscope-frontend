@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { ChangePasswordComponent } from '../auth/change-password.component';
 import { Dialog } from '@angular/cdk/dialog';
 import {
@@ -27,7 +28,7 @@ const protectedAdmin =
 
 @Component({
   selector: 'app-users',
-  imports: [RouterLink, ThemeToggleComponent, ChangePasswordComponent],
+  imports: [DatePipe, RouterLink, ThemeToggleComponent, ChangePasswordComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="onboarding users-page" id="main-content">
@@ -53,20 +54,31 @@ const protectedAdmin =
             <label class="admin-checkbox">
               <input #admin type="checkbox" [disabled]="working()" /> Администратор
             </label>
-            <button class="primary-button" type="submit" [disabled]="working()">
-              Создать приглашение
-            </button>
+            <div class="invite-actions">
+              <button class="primary-button" type="submit" [disabled]="working()">
+                Создать приглашение
+              </button>
+              <button class="secondary-button" type="button" [disabled]="working()" (click)="inviteGuest()">
+                Создать гостевую ссылку на 1 час
+              </button>
+            </div>
           </form>
         }
         @if (invitation(); as result) {
           <div class="invite-result">
             <label class="ref-field-label">
-              Ссылка-приглашение для {{ result.email }}
+              @if (result.expires_at) {
+                Гостевая ссылка
+              } @else {
+                Ссылка-приглашение для {{ result.email }}
+              }
               <input #inviteLink type="text" [value]="result.invite_url" readonly />
             </label>
             <p class="muted">
               @if (isSelfInvite()) {
                 Ваш сеанс завершён. Скопируйте ссылку, чтобы установить новый пароль.
+              } @else if (result.expires_at) {
+                Одноразовый вход без пароля. Доступ до {{ result.expires_at | date: 'dd.MM.yyyy HH:mm' }} по вашему времени.
               } @else {
                 Передайте ссылку пользователю. Письмо не отправляется.
               }
@@ -190,8 +202,14 @@ const protectedAdmin =
       margin-bottom: 1rem;
       width: fit-content;
     }
+    .invite-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
     .invite-result {
       margin-top: 1rem;
+      padding-top: 1rem;
       border-top: 1px solid var(--border);
     }
     .invite-result p {
@@ -275,6 +293,10 @@ export class UsersComponent {
       this.showInvite(await this.api.invite(email.value.trim(), isAdmin));
       email.form?.reset();
     });
+  }
+
+  inviteGuest(): Promise<void> {
+    return this.mutate(async () => this.showInvite(await this.api.inviteGuest()));
   }
 
   reset({ email }: AdminUser): Promise<void> {
@@ -372,13 +394,19 @@ export class UsersComponent {
   }
 
   private showInvite(invite: UserInvite): void {
-    if (invite.email === this.session.user()?.email) {
+    if (invite.email && invite.email === this.session.user()?.email) {
       this.isSelfInvite.set(true);
       this.users.set([]);
       this.session.unauthorized(false);
     }
     this.invitation.set(invite);
     this.copyStatus.set('');
-    afterNextRender(() => this.inviteLink()?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(() => {
+      const field = this.inviteLink()?.nativeElement;
+      if (!field) return;
+      field.focus();
+      field.setSelectionRange(0, 0);
+      field.scrollLeft = 0;
+    }, { injector: this.injector });
   }
 }

@@ -10,10 +10,9 @@ export interface AdminUser {
   created_at: string;
 }
 
-export interface UserInvite {
-  email: string;
-  invite_url: string;
-}
+export type UserInvite =
+  | { email: string; invite_url: string; expires_at?: never }
+  | { email?: never; invite_url: string; expires_at: string };
 
 @Injectable({ providedIn: 'root' })
 export class AdminUsersService {
@@ -26,6 +25,10 @@ export class AdminUsersService {
 
   invite(email: string, isAdmin: boolean): Promise<UserInvite> {
     return firstValueFrom(this.http.post<UserInvite>(this.url, { email, is_admin: isAdmin }));
+  }
+
+  inviteGuest(): Promise<UserInvite> {
+    return firstValueFrom(this.http.post<UserInvite>(this.url + '/guest-invite', null));
   }
 
   reset(email: string): Promise<UserInvite> {
