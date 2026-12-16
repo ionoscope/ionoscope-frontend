@@ -27,8 +27,10 @@ export class AdminUsersService {
     return firstValueFrom(this.http.post<UserInvite>(this.url, { email, is_admin: isAdmin }));
   }
 
-  inviteGuest(): Promise<UserInvite> {
-    return firstValueFrom(this.http.post<UserInvite>(this.url + '/guest-invite', null));
+  inviteGuest(expiresAt: string): Promise<UserInvite> {
+    return firstValueFrom(
+      this.http.post<UserInvite>(this.url + '/guest-invite', { expires_at: expiresAt }),
+    );
   }
 
   reset(email: string): Promise<UserInvite> {

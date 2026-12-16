@@ -116,6 +116,31 @@ describe('admin users page', () => {
     expect(page.textContent).toContain('Ссылка скопирована.');
   });
 
+  it('creates a guest link using the selected local deadline without an email', async () => {
+    await listUsers();
+    const form = page.querySelector<HTMLFormElement>('#guest-profile-form');
+    expect(form?.hidden).toBe(true);
+    button('Создать гостевой профиль').click();
+    fixture.detectChanges();
+    expect(form?.hidden).toBe(false);
+    http.expectNone(url + '/guest-invite');
+    const field = form?.querySelector<HTMLInputElement>('input[type=datetime-local]');
+    if (!field) throw Error('Expected the guest deadline field');
+
+    field.value = '2099-12-20T14:30';
+    button('Создать гостевую ссылку').click();
+    const invite = http.expectOne({ method: 'POST', url: url + '/guest-invite' });
+    const expiresAt = new Date(field.value).toISOString();
+    expect(invite.request.body).toEqual({ expires_at: expiresAt });
+    const guestUrl = 'https://ionoscope.example.test/invite/guest/test-token';
+    invite.flush({ invite_url: guestUrl, expires_at: expiresAt });
+    await listUsers();
+
+    expect(page.querySelector<HTMLInputElement>('input[readonly]')?.value).toBe(guestUrl);
+    expect(page.textContent).toContain('20.12.2099 14:30');
+    expect(form?.hidden).toBe(true);
+  });
+
   it.each([
     ['Новая ссылка', 'Создать ссылку', 'POST', 'reset', null, false],
     ['Отключить', 'Отключить', 'POST', 'disable', null, false],

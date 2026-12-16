@@ -54,20 +54,41 @@ const protectedAdmin =
             <label class="admin-checkbox">
               <input #admin type="checkbox" [disabled]="working()" /> Администратор
             </label>
-            <div class="invite-actions">
-              <button class="primary-button" type="submit" [disabled]="working()">
-                Создать приглашение
-              </button>
-              <button
-                class="secondary-button"
-                type="button"
-                [disabled]="working()"
-                (click)="inviteGuest()"
-              >
-                Создать гостевую ссылку на 1 час
-              </button>
-            </div>
+            <button class="primary-button" type="submit" [disabled]="working()">
+              Создать приглашение
+            </button>
           </form>
+          <div class="guest-invite-form">
+            <button
+              class="secondary-button"
+              type="button"
+              [disabled]="working()"
+              [attr.aria-expanded]="guestFormOpen()"
+              aria-controls="guest-profile-form"
+              (click)="toggleGuestForm()"
+            >
+              Создать гостевой профиль
+            </button>
+            <form
+              id="guest-profile-form"
+              [hidden]="!guestFormOpen()"
+              (submit)="$event.preventDefault(); inviteGuest(deadline.value)"
+            >
+              <label class="ref-field-label">
+                Гостевой доступ до (местное время)
+                <input
+                  #deadline
+                  type="datetime-local"
+                  [value]="defaultGuestDeadline()"
+                  [disabled]="working()"
+                  required
+                />
+              </label>
+              <button class="primary-button" type="submit" [disabled]="working()">
+                Создать гостевую ссылку
+              </button>
+            </form>
+          </div>
         }
         @if (invitation(); as result) {
           <div class="invite-result">
@@ -83,7 +104,7 @@ const protectedAdmin =
               @if (isSelfInvite()) {
                 Ваш сеанс завершён. Скопируйте ссылку, чтобы установить новый пароль.
               } @else if (result.expires_at) {
-                Одноразовый вход без пароля. Доступ до
+                По ссылке могут войти несколько гостей. Доступ до
                 {{ result.expires_at | date: 'dd.MM.yyyy HH:mm' }} по вашему времени.
               } @else {
                 Передайте ссылку пользователю. Письмо не отправляется.
@@ -208,10 +229,13 @@ const protectedAdmin =
       margin-bottom: 1rem;
       width: fit-content;
     }
-    .invite-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
+    .guest-invite-form {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+    .guest-invite-form form {
+      margin-top: 0.75rem;
     }
     .invite-result {
       margin-top: 1rem;
@@ -263,6 +287,7 @@ export class UsersComponent {
   private readonly dialog = inject(Dialog);
   private readonly session = inject(SessionService);
   private readonly injector = inject(Injector);
+  private readonly guestDeadline = viewChild<ElementRef<HTMLInputElement>>('deadline');
   private readonly inviteLink = viewChild<ElementRef<HTMLInputElement>>('inviteLink');
   private readonly operationError = viewChild<ElementRef<HTMLElement>>('operationError');
   private confirming = false;
@@ -301,8 +326,37 @@ export class UsersComponent {
     });
   }
 
-  inviteGuest(): Promise<void> {
-    return this.mutate(async () => this.showInvite(await this.api.inviteGuest()));
+  readonly guestFormOpen = signal(false);
+  readonly defaultGuestDeadline = signal('');
+
+  toggleGuestForm(): void {
+    const open = !this.guestFormOpen();
+    this.guestFormOpen.set(open);
+    if (open) {
+      this.defaultGuestDeadline.set(this.localGuestDeadline());
+      afterNextRender(() => this.guestDeadline()?.nativeElement.focus(), {
+        injector: this.injector,
+      });
+    }
+  }
+
+  inviteGuest(deadline: string): Promise<void> {
+    const expiresAt = new Date(deadline);
+    if (!(expiresAt.getTime() > Date.now())) {
+      this.error.set('Укажите дату и время окончания доступа в будущем.');
+      return Promise.resolve();
+    }
+    return this.mutate(async () => {
+      const invite = await this.api.inviteGuest(expiresAt.toISOString());
+      this.guestFormOpen.set(false);
+      this.showInvite(invite);
+    });
+  }
+
+  private localGuestDeadline(): string {
+    const inOneHour = new Date(Date.now() + 60 * 60 * 1000);
+    const localTime = inOneHour.getTime() - inOneHour.getTimezoneOffset() * 60 * 1000;
+    return new Date(localTime).toISOString().slice(0, 16);
   }
 
   reset({ email }: AdminUser): Promise<void> {

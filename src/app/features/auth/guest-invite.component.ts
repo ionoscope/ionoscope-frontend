@@ -16,7 +16,10 @@ import { AuthLayoutComponent } from './auth-layout.component';
   template: `
     <app-auth-layout>
       <h1>Гостевой доступ</h1>
-      <p class="muted">Ссылка действует один час с момента создания и позволяет войти один раз.</p>
+      <p class="muted">
+        При входе вы получите свой гостевой профиль. Доступ завершится в срок, указанный
+        администратором.
+      </p>
       <button class="primary-button" type="button" [disabled]="busy()" (click)="enter()">
         Войти как гость
       </button>

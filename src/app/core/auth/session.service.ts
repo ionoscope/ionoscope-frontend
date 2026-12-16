@@ -52,10 +52,7 @@ export class SessionService {
       this.account.set(user);
       clearTimeout(this.guestTimer);
       if (user.guest_expires_at) {
-        this.guestTimer = setTimeout(
-          () => this.unauthorized(true),
-          Math.max(0, user.guest_expires_at * 1000 - Date.now()),
-        );
+        this.scheduleGuestExpiry(user.guest_expires_at * 1000);
       }
       if (!this.defaults()) {
         const defaults = await this.preferences
@@ -122,6 +119,20 @@ export class SessionService {
     const path = this.router.parseUrl(current).root.children[PRIMARY_OUTLET]?.segments[0]?.path;
     if (path !== 'login')
       void this.router.navigateByUrl(this.loginUrl(current), { replaceUrl: true });
+  }
+
+  private scheduleGuestExpiry(deadline: number): void {
+    const remaining = deadline - Date.now();
+    this.guestTimer = setTimeout(
+      () => {
+        if (Date.now() >= deadline) {
+          this.unauthorized(true);
+        } else {
+          this.scheduleGuestExpiry(deadline);
+        }
+      },
+      Math.max(0, Math.min(remaining, 2_147_483_647)),
+    );
   }
 
   private expire(): void {
