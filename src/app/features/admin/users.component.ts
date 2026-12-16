@@ -22,13 +22,20 @@ import {
   ConfirmDialogData,
 } from '../../shared/ui/confirm-dialog.component';
 import { ThemeToggleComponent } from '../../shared/ui/theme-toggle.component';
+import { DatePickerComponent } from '../../shared/ui/date-picker.component';
 
 const protectedAdmin =
   'Нельзя отключить или лишить прав себя либо последнего активного администратора.';
 
 @Component({
   selector: 'app-users',
-  imports: [DatePipe, RouterLink, ThemeToggleComponent, ChangePasswordComponent],
+  imports: [
+    DatePipe,
+    RouterLink,
+    ThemeToggleComponent,
+    ChangePasswordComponent,
+    DatePickerComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="onboarding users-page" id="main-content">
@@ -72,16 +79,17 @@ const protectedAdmin =
             <form
               id="guest-profile-form"
               [hidden]="!guestFormOpen()"
-              (submit)="$event.preventDefault(); inviteGuest(deadline.value)"
+              (submit)="$event.preventDefault(); inviteGuest(guestDeadlineValue())"
             >
               <label class="ref-field-label">
                 Гостевой доступ до (местное время)
-                <input
-                  #deadline
-                  type="datetime-local"
-                  [value]="defaultGuestDeadline()"
-                  [disabled]="working()"
-                  required
+                <app-date-picker
+                  label="Окончание гостевого доступа"
+                  [value]="guestDate()"
+                  [timeValue]="guestTime()"
+                  [withTime]="true"
+                  (valueChange)="guestDate.set($event)"
+                  (timeChange)="guestTime.set($event)"
                 />
               </label>
               <button class="primary-button" type="submit" [disabled]="working()">
@@ -287,7 +295,6 @@ export class UsersComponent {
   private readonly dialog = inject(Dialog);
   private readonly session = inject(SessionService);
   private readonly injector = inject(Injector);
-  private readonly guestDeadline = viewChild<ElementRef<HTMLInputElement>>('deadline');
   private readonly inviteLink = viewChild<ElementRef<HTMLInputElement>>('inviteLink');
   private readonly operationError = viewChild<ElementRef<HTMLElement>>('operationError');
   private confirming = false;
@@ -327,16 +334,16 @@ export class UsersComponent {
   }
 
   readonly guestFormOpen = signal(false);
-  readonly defaultGuestDeadline = signal('');
+  readonly guestDate = signal('');
+  readonly guestTime = signal('12:00');
 
   toggleGuestForm(): void {
     const open = !this.guestFormOpen();
     this.guestFormOpen.set(open);
     if (open) {
-      this.defaultGuestDeadline.set(this.localGuestDeadline());
-      afterNextRender(() => this.guestDeadline()?.nativeElement.focus(), {
-        injector: this.injector,
-      });
+      const deadline = this.localGuestDeadline();
+      this.guestDate.set(deadline.slice(0, 10));
+      this.guestTime.set(deadline.slice(11, 16));
     }
   }
 
@@ -351,6 +358,10 @@ export class UsersComponent {
       this.guestFormOpen.set(false);
       this.showInvite(invite);
     });
+  }
+
+  guestDeadlineValue(): string {
+    return `${this.guestDate()}T${this.guestTime()}`;
   }
 
   private localGuestDeadline(): string {

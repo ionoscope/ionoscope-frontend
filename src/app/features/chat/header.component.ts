@@ -25,7 +25,6 @@ import { AccountControlsComponent } from '../auth/account-controls.component';
       >
         <app-icon name="sidebar" />
       </button>
-      <h1 class="header-title">Прогноз ионосферы</h1>
       @if (mock) {
         <span
           class="header-demo"

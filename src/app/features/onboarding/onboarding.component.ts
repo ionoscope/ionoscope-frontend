@@ -50,7 +50,6 @@ import { AccountControlsComponent } from '../auth/account-controls.component';
       (complete)="start($event)"
     />
     <footer class="onboarding-bottom">
-      <span>Понимать выше. Действовать точнее.</span>
       @if (mock) {
         <span class="badge">Демонстрационные данные</span>
       }
